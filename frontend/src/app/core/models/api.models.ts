@@ -30,8 +30,10 @@ export interface User {
 }
 
 export interface AuthResponse {
-  token: string;
-  expiresAt: string;
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
   user: User;
 }
 

@@ -6,6 +6,9 @@ import { ProblemDetails } from '../models/api.models';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
 
+/** Token plumbing calls fail silently; the request that triggered them reports the outcome. */
+const SILENT_ENDPOINTS = ['/auth/refresh', '/auth/logout'];
+
 /** Central place that turns API ProblemDetails into user-facing messages. */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
@@ -13,13 +16,18 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notify = inject(NotificationService);
 
   return next(req).pipe(
-    catchError((error: HttpErrorResponse) => {
+    catchError((error: unknown) => {
+      if (!(error instanceof HttpErrorResponse) || SILENT_ENDPOINTS.some(path => req.url.includes(path))) {
+        return throwError(() => error);
+      }
+
       const problem = error.error as ProblemDetails | null;
       const isAuthCall = req.url.includes('/auth/');
 
       if (error.status === 401 && !isAuthCall) {
+        // authInterceptor already tried to refresh: the session is really over.
         auth.logout(false);
-        router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
+        void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
         notify.error('Your session has expired. Please sign in again.');
       } else if (error.status === 0) {
         notify.error('Cannot reach the server. Is the API running on port 5102?');
