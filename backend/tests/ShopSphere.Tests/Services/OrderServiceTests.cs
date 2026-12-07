@@ -26,7 +26,7 @@ public class OrderServiceTests
     private static string NewKey() => Guid.NewGuid().ToString();
 
     private OrderService CreateOrderService() =>
-        new(new UnitOfWork(_db.CreateContext()), TestTelemetry.Create(), TimeProvider.System, NullLogger<OrderService>.Instance);
+        new(new UnitOfWork(_db.CreateContext()), TestCache.Create(), TestTelemetry.Create(), TimeProvider.System, NullLogger<OrderService>.Instance);
 
     private Task AddToCart(int productId, int quantity, int? userId = null) =>
         new CartService(new UnitOfWork(_db.CreateContext()))
@@ -115,7 +115,7 @@ public class OrderServiceTests
            .ReturnsAsync(1) // idempotency key claimed
            .ThrowsAsync(new ConcurrencyException("rowversion mismatch")); // stock update loses the race
 
-        var service = new OrderService(uow.Object, TestTelemetry.Create(), TimeProvider.System, NullLogger<OrderService>.Instance);
+        var service = new OrderService(uow.Object, TestCache.Create(), TestTelemetry.Create(), TimeProvider.System, NullLogger<OrderService>.Instance);
 
         await Assert.ThrowsAsync<ConflictException>(() => service.CheckoutAsync(7, NewKey(), Address));
         transaction.Verify(t => t.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);

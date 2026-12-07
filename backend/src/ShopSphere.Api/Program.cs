@@ -15,6 +15,7 @@ builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
 builder.Services
     .AddDataLayer(builder.Configuration)
     .AddServiceLayer(builder.Configuration)
+    .AddShopSphereCaching(builder.Configuration)
     .AddJwtAuthentication(builder.Configuration)
     .AddAuthRateLimiting(builder.Configuration)
     .AddFrontendCors(builder.Configuration)

@@ -8,13 +8,14 @@ using ShopSphere.Services.Mapping;
 
 namespace ShopSphere.Services.Catalog;
 
-public sealed class CategoryService(IUnitOfWork uow) : ICategoryService
+public sealed class CategoryService(IUnitOfWork uow, CatalogCache cache) : ICategoryService
 {
-    public async Task<IReadOnlyList<CategoryDto>> GetAllAsync(CancellationToken ct = default)
-    {
-        var rows = await uow.Categories.ListWithProductCountsAsync(ct);
-        return rows.Select(r => r.Category.ToDto(r.ProductCount)).ToList();
-    }
+    public async Task<IReadOnlyList<CategoryDto>> GetAllAsync(CancellationToken ct = default) =>
+        await cache.GetCategoriesAsync(async token =>
+        {
+            var rows = await uow.Categories.ListWithProductCountsAsync(token);
+            return rows.Select(r => r.Category.ToDto(r.ProductCount)).ToList();
+        }, ct);
 
     public async Task<CategoryDto> GetByIdAsync(int id, CancellationToken ct = default)
     {
@@ -31,6 +32,7 @@ public sealed class CategoryService(IUnitOfWork uow) : ICategoryService
         var category = new Category { Name = request.Name.Trim(), Slug = slug, Description = request.Description?.Trim() };
         await uow.Categories.AddAsync(category, ct);
         await uow.SaveChangesAsync(ct);
+        await cache.InvalidateCategoriesAsync(ct);
         return category.ToDto();
     }
 
@@ -45,6 +47,7 @@ public sealed class CategoryService(IUnitOfWork uow) : ICategoryService
         category.Slug = slug;
         category.Description = request.Description?.Trim();
         await uow.SaveChangesAsync(ct);
+        await cache.InvalidateCategoriesAsync(ct);
         return category.ToDto();
     }
 
@@ -56,5 +59,6 @@ public sealed class CategoryService(IUnitOfWork uow) : ICategoryService
 
         uow.Categories.Remove(category);
         await uow.SaveChangesAsync(ct);
+        await cache.InvalidateCategoriesAsync(ct);
     }
 }

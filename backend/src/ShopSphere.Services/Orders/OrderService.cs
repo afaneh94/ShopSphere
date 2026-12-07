@@ -10,6 +10,7 @@ using ShopSphere.Core.Events;
 using ShopSphere.Core.Exceptions;
 using ShopSphere.Core.Interfaces;
 using ShopSphere.Core.Interfaces.Services;
+using ShopSphere.Services.Catalog;
 using ShopSphere.Services.Diagnostics;
 using ShopSphere.Services.Mapping;
 
@@ -17,6 +18,7 @@ namespace ShopSphere.Services.Orders;
 
 public sealed class OrderService(
     IUnitOfWork uow,
+    CatalogCache catalogCache,
     ShopSphereTelemetry telemetry,
     TimeProvider clock,
     ILogger<OrderService> logger) : IOrderService
@@ -166,6 +168,8 @@ public sealed class OrderService(
             throw new ConflictException("Stock for one or more items changed while you were checking out. Please review your cart and try again.");
         }
 
+        // Stock changed: drop the cached product details (best effort, after commit).
+        await catalogCache.InvalidateProductsAsync(order.Items.Select(i => i.ProductId), ct);
         logger.LogInformation("Order {OrderNumber} created for user {UserId}, total {Total}", order.OrderNumber, userId, order.TotalAmount);
         return response;
     }
@@ -232,6 +236,9 @@ public sealed class OrderService(
             await transaction.RollbackAsync(ct);
             throw new ConflictException("Product stock changed while cancelling the order. Please retry.");
         }
+
+        if (target == OrderStatus.Cancelled)
+            await catalogCache.InvalidateProductsAsync(order.Items.Select(i => i.ProductId), ct);
 
         logger.LogInformation("Order {OrderId} moved from {PreviousStatus} to {Status}", order.Id, previous, target);
     }

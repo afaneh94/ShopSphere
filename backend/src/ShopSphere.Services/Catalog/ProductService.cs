@@ -8,7 +8,7 @@ using ShopSphere.Services.Mapping;
 
 namespace ShopSphere.Services.Catalog;
 
-public sealed class ProductService(IUnitOfWork uow) : IProductService
+public sealed class ProductService(IUnitOfWork uow, CatalogCache cache) : IProductService
 {
     public async Task<PagedResult<ProductDto>> SearchAsync(ProductQueryParameters query, CancellationToken ct = default)
     {
@@ -21,10 +21,13 @@ public sealed class ProductService(IUnitOfWork uow) : IProductService
 
     public async Task<ProductDto> GetByIdAsync(int id, bool includeInactive, CancellationToken ct = default)
     {
-        var product = await uow.Products.GetWithCategoryAsync(id, ct);
-        if (product is null || (!product.IsActive && !includeInactive))
+        // Cached regardless of visibility; the active check is applied per caller below.
+        var product = await cache.GetProductAsync(id, async token =>
+            (await uow.Products.GetWithCategoryAsync(id, token) ?? throw NotFoundException.For("Product", id)).ToDto(), ct);
+
+        if (!product.IsActive && !includeInactive)
             throw NotFoundException.For("Product", id);
-        return product.ToDto();
+        return product;
     }
 
     public async Task<ProductDto> CreateAsync(ProductUpsertRequest request, CancellationToken ct = default)
@@ -36,6 +39,7 @@ public sealed class ProductService(IUnitOfWork uow) : IProductService
         Apply(product, request, slug);
         await uow.Products.AddAsync(product, ct);
         await uow.SaveChangesAsync(ct);
+        await cache.InvalidateCategoriesAsync(ct); // product counts per category changed
 
         return (await uow.Products.GetWithCategoryAsync(product.Id, ct))!.ToDto();
     }
@@ -69,6 +73,8 @@ public sealed class ProductService(IUnitOfWork uow) : IProductService
             throw new PreconditionFailedException(staleMessage);
         }
 
+        await InvalidateAsync(id, ct);
+
         return (await uow.Products.GetWithCategoryAsync(id, ct))!.ToDto();
     }
 
@@ -79,6 +85,13 @@ public sealed class ProductService(IUnitOfWork uow) : IProductService
         product.IsActive = false;
         product.UpdatedAt = DateTime.UtcNow;
         await uow.SaveChangesAsync(ct);
+        await InvalidateAsync(id, ct);
+    }
+
+    private async Task InvalidateAsync(int productId, CancellationToken ct)
+    {
+        await cache.InvalidateProductsAsync([productId], ct);
+        await cache.InvalidateCategoriesAsync(ct); // name/active flag/category may have changed the counts
     }
 
     private static void Apply(Product product, ProductUpsertRequest request, string slug)

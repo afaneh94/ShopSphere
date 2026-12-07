@@ -56,7 +56,7 @@ public class AuthAndCatalogServiceTests
     public async Task ProductSearch_FiltersByPriceRange_AndPages()
     {
         _db.Seed(); // Phone 500, Cable 9.99, Retired (inactive) 1
-        var service = new ProductService(new UnitOfWork(_db.CreateContext()));
+        var service = new ProductService(new UnitOfWork(_db.CreateContext()), TestCache.Create());
 
         var result = await service.SearchAsync(new ProductQueryParameters { MinPrice = 5, MaxPrice = 600, PageSize = 1, SortBy = ProductSortBy.Price });
 
@@ -68,7 +68,7 @@ public class AuthAndCatalogServiceTests
     [Fact]
     public async Task ProductSearch_InvalidPriceRange_IsRejected()
     {
-        var service = new ProductService(new UnitOfWork(_db.CreateContext()));
+        var service = new ProductService(new UnitOfWork(_db.CreateContext()), TestCache.Create());
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             service.SearchAsync(new ProductQueryParameters { MinPrice = 100, MaxPrice = 10 }));
