@@ -1,0 +1,34 @@
+:host {
+  display: flex;
+  justify-content: center;
+  padding-top: 32px;
+}
+
+mat-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 8px;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.demo-hint {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--mat-sys-surface-container);
+
+  code { font-size: 12px; }
+}
+
+.footer-link {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 14px;
+}

@@ -1,0 +1,63 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  gap: 8px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 500;
+  margin-right: 16px;
+}
+
+.nav-links a.active {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.user-name {
+  margin-left: 4px;
+}
+
+.menu-header {
+  padding: 8px 16px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.app-content {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  box-sizing: border-box;
+}
+
+.app-footer {
+  text-align: center;
+  padding: 16px;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+@media (max-width: 700px) {
+  .user-name,
+  .nav-links {
+    display: none;
+  }
+}

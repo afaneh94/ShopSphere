@@ -1,0 +1,76 @@
+<div class="page-header">
+  <h1>Shop</h1>
+  @if (result(); as r) {
+    <span class="muted">{{ r.totalCount }} product{{ r.totalCount === 1 ? '' : 's' }}</span>
+  }
+</div>
+
+<form class="filters" [formGroup]="filters">
+  <mat-form-field appearance="outline" class="search" subscriptSizing="dynamic">
+    <mat-label>Search</mat-label>
+    <input matInput formControlName="search" placeholder="e.g. headphones" />
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Category</mat-label>
+    <mat-select formControlName="categoryId">
+      <mat-option [value]="null">All categories</mat-option>
+      @for (c of categories(); track c.id) {
+        <mat-option [value]="c.id">{{ c.name }} ({{ c.productCount }})</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="price" subscriptSizing="dynamic">
+    <mat-label>Min price</mat-label>
+    <input matInput type="number" min="0" formControlName="minPrice" />
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="price" subscriptSizing="dynamic">
+    <mat-label>Max price</mat-label>
+    <input matInput type="number" min="0" formControlName="maxPrice" />
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Sort by</mat-label>
+    <mat-select formControlName="sort">
+      @for (option of sortOptions; track option.label; let i = $index) {
+        <mat-option [value]="i">{{ option.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <button mat-button type="button" (click)="resetFilters()">
+    <mat-icon>filter_alt_off</mat-icon> Reset
+  </button>
+</form>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (result(); as r) {
+  @if (r.items.length === 0) {
+    <div class="center-state">
+      <mat-icon>search_off</mat-icon>
+      <p>No products match your filters.</p>
+      <button mat-stroked-button (click)="resetFilters()">Clear filters</button>
+    </div>
+  } @else {
+    <div class="grid">
+      @for (product of r.items; track product.id) {
+        <app-product-card [product]="product" (addToCart)="addToCart($event)" />
+      }
+    </div>
+  }
+
+  <mat-paginator
+    [length]="r.totalCount"
+    [pageIndex]="r.page - 1"
+    [pageSize]="r.pageSize"
+    [pageSizeOptions]="[6, 12, 24, 48]"
+    (page)="onPage($event)"
+    showFirstLastButtons
+    aria-label="Select page of products" />
+}

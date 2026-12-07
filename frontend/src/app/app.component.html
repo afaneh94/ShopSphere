@@ -1,0 +1,47 @@
+<mat-toolbar color="primary" class="app-toolbar">
+  <a routerLink="/products" class="brand">
+    <mat-icon>storefront</mat-icon>
+    <span>ShopSphere</span>
+  </a>
+
+  <nav class="nav-links">
+    <a mat-button routerLink="/products" routerLinkActive="active">Shop</a>
+    @if (auth.isLoggedIn()) {
+      <a mat-button routerLink="/orders" routerLinkActive="active">My orders</a>
+    }
+    @if (auth.isAdmin()) {
+      <a mat-button routerLink="/admin" routerLinkActive="active">Admin</a>
+    }
+  </nav>
+
+  <span class="spacer"></span>
+
+  @if (auth.currentUser(); as user) {
+    <a mat-icon-button routerLink="/cart" aria-label="Cart">
+      <mat-icon [matBadge]="cart.count()" [matBadgeHidden]="cart.count() === 0" matBadgeColor="accent">shopping_cart</mat-icon>
+    </a>
+    <button mat-button [matMenuTriggerFor]="userMenu">
+      <mat-icon>account_circle</mat-icon>
+      <span class="user-name">{{ user.fullName }}</span>
+    </button>
+    <mat-menu #userMenu="matMenu">
+      <div class="menu-header">{{ user.email }} · {{ user.role }}</div>
+      <a mat-menu-item routerLink="/orders"><mat-icon>receipt_long</mat-icon>My orders</a>
+      @if (auth.isAdmin()) {
+        <a mat-menu-item routerLink="/admin"><mat-icon>dashboard</mat-icon>Admin dashboard</a>
+      }
+      <button mat-menu-item (click)="auth.logout()"><mat-icon>logout</mat-icon>Sign out</button>
+    </mat-menu>
+  } @else {
+    <a mat-button routerLink="/login">Sign in</a>
+    <a mat-flat-button routerLink="/register" class="register-btn">Register</a>
+  }
+</mat-toolbar>
+
+<main class="app-content">
+  <router-outlet />
+</main>
+
+<footer class="app-footer">
+  ShopSphere demo · {{ year }} · Checkout is simulated, no real payments are processed.
+</footer>
