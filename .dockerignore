@@ -1,0 +1,12 @@
+# Build contexts: repository root (API image) and frontend/ (web image, see frontend/.dockerignore).
+.git
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/TestResults/
+**/node_modules/
+frontend/
+database/
+docs/
+backend/tests/

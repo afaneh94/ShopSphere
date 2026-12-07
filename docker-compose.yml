@@ -1,11 +1,11 @@
-# Local demo stack: SQL Server 2022 + ShopSphere API.
-# Usage: docker compose up --build   ->  API/Swagger at http://localhost:5102/swagger
-# Then run the Angular app locally (cd frontend && npm start).
-# The passwords/keys below are for local demos only. Never reuse them anywhere else.
+# Local demo stack: SQL Server 2022 + Redis (HybridCache L2) + API + Angular app.
+#   docker compose up --build
+#   App: http://localhost:4202   API/Swagger: http://localhost:5102/swagger
+# The passwords and keys below are for local demos only. Never reuse them anywhere else.
+# SQL Server needs about 2 GB of memory for the container.
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: shopsphere-sql
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: "Dev_Only_Passw0rd!"
@@ -20,20 +20,48 @@ services:
       retries: 12
       start_period: 20s
 
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]   # cache only, no persistence
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   api:
     build:
-      context: ./backend
-    container_name: shopsphere-api
+      context: .
+      dockerfile: backend/Dockerfile
     depends_on:
       sqlserver:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
-      ASPNETCORE_ENVIRONMENT: Development   # enables Swagger + demo seed data
+      ASPNETCORE_ENVIRONMENT: Development   # Swagger + demo seed data
       ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=ShopSphereDb;User Id=sa;Password=Dev_Only_Passw0rd!;TrustServerCertificate=True"
+      ConnectionStrings__Redis: "redis:6379"
       Jwt__SigningKey: "DEV-ONLY-docker-signing-key-change-me-0123456789abcdef"
       Database__MigrateAndSeedOnStartup: "true"
     ports:
       - "5102:8080"
+    healthcheck:
+      # Readiness (includes the database), not just liveness: "web" should only start once the API can serve.
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 40s
+
+  web:
+    build:
+      context: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "4202:8080"
 
 volumes:
   shopsphere-sql-data:
