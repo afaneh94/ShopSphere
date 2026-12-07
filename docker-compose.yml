@@ -1,0 +1,39 @@
+# Local demo stack: SQL Server 2022 + ShopSphere API.
+# Usage: docker compose up --build   ->  API/Swagger at http://localhost:5102/swagger
+# Then run the Angular app locally (cd frontend && npm start).
+# The passwords/keys below are for local demos only. Never reuse them anywhere else.
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: shopsphere-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Dev_Only_Passw0rd!"
+    ports:
+      - "14333:1433"
+    volumes:
+      - shopsphere-sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  api:
+    build:
+      context: ./backend
+    container_name: shopsphere-api
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development   # enables Swagger + demo seed data
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=ShopSphereDb;User Id=sa;Password=Dev_Only_Passw0rd!;TrustServerCertificate=True"
+      Jwt__SigningKey: "DEV-ONLY-docker-signing-key-change-me-0123456789abcdef"
+      Database__MigrateAndSeedOnStartup: "true"
+    ports:
+      - "5102:8080"
+
+volumes:
+  shopsphere-sql-data:
