@@ -18,7 +18,7 @@ COPY .editorconfig ./
 COPY backend/src/ backend/src/
 RUN dotnet publish backend/src/ShopSphere.Api/ShopSphere.Api.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 # curl only serves the container HEALTHCHECK; the aspnet base image ships without an HTTP client.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
