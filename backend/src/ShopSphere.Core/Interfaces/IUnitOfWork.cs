@@ -13,8 +13,12 @@ public interface IUnitOfWork
     IReportRepository Reports { get; }
     IOutboxRepository Outbox { get; }
     INotificationRepository Notifications { get; }
+    IIdempotencyRepository IdempotencyRecords { get; }
 
-    /// <summary>Persists changes. Throws <see cref="Exceptions.ConcurrencyException"/> on rowversion conflicts.</summary>
+    /// <summary>
+    /// Persists changes. Throws <see cref="Exceptions.ConcurrencyException"/> on rowversion conflicts and
+    /// <see cref="Exceptions.DuplicateKeyException"/> when a unique index rejects a row.
+    /// </summary>
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 
     Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken ct = default);

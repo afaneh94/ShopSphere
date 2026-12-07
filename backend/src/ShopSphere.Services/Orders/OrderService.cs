@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using ShopSphere.Core.Common;
 using ShopSphere.Core.Domain;
@@ -20,22 +21,47 @@ public sealed class OrderService(
     TimeProvider clock,
     ILogger<OrderService> logger) : IOrderService
 {
+    private static readonly JsonSerializerOptions ResponseJson = new(JsonSerializerDefaults.Web);
+
     /// <summary>
     /// Converts the user's cart into an order atomically: validates stock, decrements it, snapshots prices,
     /// clears the cart and records an <see cref="OrderPlaced"/> outbox message in one transaction. Concurrent
     /// purchases of the same product are detected via the Product rowversion and surface as
     /// <see cref="ConflictException"/> (HTTP 409). Payment is simulated: orders start as Pending.
     /// </summary>
-    public async Task<OrderDto> CheckoutAsync(int userId, CheckoutRequest request, CancellationToken ct = default)
+    public async Task<CheckoutResult> CheckoutAsync(int userId, string idempotencyKey, CheckoutRequest request, CancellationToken ct = default)
     {
         var started = Stopwatch.GetTimestamp();
         var outcome = CheckoutOutcome.Rejected;
         try
         {
-            var order = await PlaceOrderAsync(userId, request, ct);
+            var requestHash = CheckoutRequestHash.Compute(request);
+
+            // Retry of a request that already completed: replay its response, do not touch the cart again.
+            var existing = await uow.IdempotencyRecords.FindAsync(userId, idempotencyKey, ct);
+            if (existing is not null)
+            {
+                outcome = CheckoutOutcome.Replayed;
+                return Replay(existing, requestHash);
+            }
+
+            OrderDto order;
+            try
+            {
+                order = await PlaceOrderAsync(userId, idempotencyKey, requestHash, request, ct);
+            }
+            catch (DuplicateKeyException)
+            {
+                // A concurrent request with the same key committed first (we blocked on its insert).
+                existing = await uow.IdempotencyRecords.FindAsync(userId, idempotencyKey, ct)
+                           ?? throw new ConflictException("A checkout with this Idempotency-Key is already in progress.");
+                outcome = CheckoutOutcome.Replayed;
+                return Replay(existing, requestHash);
+            }
+
             outcome = CheckoutOutcome.Placed;
             telemetry.OrderPlaced(order.TotalAmount);
-            return order;
+            return new CheckoutResult(order, Replayed: false);
         }
         catch (ConflictException)
         {
@@ -48,7 +74,18 @@ public sealed class OrderService(
         }
     }
 
-    private async Task<OrderDto> PlaceOrderAsync(int userId, CheckoutRequest request, CancellationToken ct)
+    private CheckoutResult Replay(IdempotencyRecord record, string requestHash)
+    {
+        if (!string.Equals(record.RequestHash, requestHash, StringComparison.Ordinal))
+            throw new IdempotencyKeyReusedException("This Idempotency-Key was already used for a different checkout request.");
+
+        var order = JsonSerializer.Deserialize<OrderDto>(record.ResponseBody ?? string.Empty, ResponseJson)
+                    ?? throw new InvalidOperationException($"Idempotency record {record.Id} has no stored response.");
+        logger.LogInformation("Replayed checkout for key {IdempotencyKey} (order {OrderId})", record.Key, record.OrderId);
+        return new CheckoutResult(order, Replayed: true);
+    }
+
+    private async Task<OrderDto> PlaceOrderAsync(int userId, string idempotencyKey, string requestHash, CheckoutRequest request, CancellationToken ct)
     {
         var cart = await uow.Carts.GetByUserIdAsync(userId, ct);
         if (cart is null || cart.Items.Count == 0)
@@ -58,6 +95,11 @@ public sealed class OrderService(
         var now = clock.GetUtcNow().UtcDateTime;
 
         await using var transaction = await uow.BeginTransactionAsync(ct);
+
+        // Claim the key first: a concurrent duplicate blocks here and fails cleanly, before any stock is touched.
+        var idempotency = new IdempotencyRecord { UserId = userId, Key = idempotencyKey, RequestHash = requestHash, CreatedAt = now };
+        uow.IdempotencyRecords.Add(idempotency);
+        await uow.SaveChangesAsync(ct);
 
         var order = new Order
         {
@@ -101,6 +143,7 @@ public sealed class OrderService(
         cart.Items.Clear();
         cart.UpdatedAt = now;
 
+        OrderDto response;
         try
         {
             await uow.SaveChangesAsync(ct); // assigns order.Id; the rowversion check on Products happens here
@@ -109,6 +152,10 @@ public sealed class OrderService(
                 new OrderPlaced(order.Id, order.OrderNumber, userId, user.Email, order.TotalAmount,
                     order.Items.Sum(i => i.Quantity), now),
                 now, Activity.Current?.Id));
+
+            response = order.ToDto();
+            idempotency.OrderId = order.Id;
+            idempotency.ResponseBody = JsonSerializer.Serialize(response, ResponseJson);
             await uow.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
@@ -120,7 +167,7 @@ public sealed class OrderService(
         }
 
         logger.LogInformation("Order {OrderNumber} created for user {UserId}, total {Total}", order.OrderNumber, userId, order.TotalAmount);
-        return order.ToDto();
+        return response;
     }
 
     public async Task<PagedResult<OrderDto>> GetOrdersAsync(OrderQueryParameters query, int? userId, CancellationToken ct = default)

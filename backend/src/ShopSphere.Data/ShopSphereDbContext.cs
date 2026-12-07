@@ -16,6 +16,7 @@ public class ShopSphereDbContext(DbContextOptions<ShopSphereDbContext> options) 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     // Keyless types used for raw SQL (stored procedures) and the reporting view.
     public DbSet<TopProductRow> TopProductRows => Set<TopProductRow>();

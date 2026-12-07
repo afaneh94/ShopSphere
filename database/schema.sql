@@ -478,6 +478,58 @@ BEGIN
     VALUES (N'20261207154319_AddOutboxAndNotifications', N'9.0.23');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154656_AddIdempotencyRecords'
+)
+BEGIN
+    CREATE TABLE [IdempotencyRecords] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [Key] nvarchar(100) NOT NULL,
+        [RequestHash] char(64) NOT NULL,
+        [OrderId] int NULL,
+        [ResponseBody] nvarchar(max) NULL,
+        [CreatedAt] datetime2 NOT NULL DEFAULT (SYSUTCDATETIME()),
+        CONSTRAINT [PK_IdempotencyRecords] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_IdempotencyRecords_Orders_OrderId] FOREIGN KEY ([OrderId]) REFERENCES [Orders] ([Id]),
+        CONSTRAINT [FK_IdempotencyRecords_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154656_AddIdempotencyRecords'
+)
+BEGIN
+    CREATE INDEX [IX_IdempotencyRecords_CreatedAt] ON [IdempotencyRecords] ([CreatedAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154656_AddIdempotencyRecords'
+)
+BEGIN
+    CREATE INDEX [IX_IdempotencyRecords_OrderId] ON [IdempotencyRecords] ([OrderId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154656_AddIdempotencyRecords'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_IdempotencyRecords_UserId_Key] ON [IdempotencyRecords] ([UserId], [Key]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154656_AddIdempotencyRecords'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207154656_AddIdempotencyRecords', N'9.0.23');
+END;
+
 COMMIT;
 GO
 

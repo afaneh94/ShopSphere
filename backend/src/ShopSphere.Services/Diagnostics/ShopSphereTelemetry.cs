@@ -57,4 +57,5 @@ public static class CheckoutOutcome
     public const string Placed = "placed";
     public const string Rejected = "rejected";
     public const string Conflict = "conflict";
+    public const string Replayed = "replayed";
 }

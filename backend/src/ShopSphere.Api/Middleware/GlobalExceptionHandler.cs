@@ -54,6 +54,7 @@ public sealed class GlobalExceptionHandler(
         BusinessRuleException => (StatusCodes.Status400BadRequest, "Business rule violation"),
         ConflictException or ConcurrencyException => (StatusCodes.Status409Conflict, "Conflict"),
         PreconditionFailedException => (StatusCodes.Status412PreconditionFailed, "Precondition failed"),
+        IdempotencyKeyReusedException => (StatusCodes.Status422UnprocessableEntity, "Idempotency key reused"),
         UnauthorizedException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
         ForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden"),
         _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")

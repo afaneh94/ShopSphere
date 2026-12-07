@@ -40,3 +40,6 @@ public sealed class OrderQueryParameters
 }
 
 public sealed record NotificationDto(int Id, string Title, string Message, DateTime CreatedAt);
+
+/// <param name="Replayed">True when the order was created by an earlier request with the same Idempotency-Key.</param>
+public sealed record CheckoutResult(OrderDto Order, bool Replayed);

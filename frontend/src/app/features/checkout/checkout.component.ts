@@ -123,6 +123,12 @@ export class CheckoutComponent implements OnInit {
   protected readonly submitting = signal(false);
   protected readonly placedOrder = signal<Order | null>(null);
 
+  /**
+   * One key per checkout attempt. It survives retries of the same attempt (double click, timeout), so the
+   * API can deduplicate them, and is only renewed once the server gave a definitive answer.
+   */
+  private idempotencyKey = crypto.randomUUID();
+
   protected readonly form = this.fb.nonNullable.group({
     fullName: ['', [Validators.required, Validators.maxLength(100)]],
     addressLine: ['', [Validators.required, Validators.maxLength(200)]],
@@ -142,7 +148,7 @@ export class CheckoutComponent implements OnInit {
       return;
     }
     this.submitting.set(true);
-    this.orders.checkout(this.form.getRawValue())
+    this.orders.checkout(this.form.getRawValue(), this.idempotencyKey)
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: order => {
@@ -150,6 +156,8 @@ export class CheckoutComponent implements OnInit {
           this.placedOrder.set(order);
         },
         error: (err: HttpErrorResponse) => {
+          // Network failure (status 0): the order may or may not exist, so keep the key and let the user retry safely.
+          if (err.status !== 0) this.idempotencyKey = crypto.randomUUID();
           // 409 = stock changed concurrently, 400 = insufficient stock: refresh the cart so the user sees current numbers.
           if (err.status === 409 || err.status === 400) this.cart.load().subscribe();
         }

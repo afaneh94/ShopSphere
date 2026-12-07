@@ -58,7 +58,8 @@ public interface ICartService
 
 public interface IOrderService
 {
-    Task<OrderDto> CheckoutAsync(int userId, CheckoutRequest request, CancellationToken ct = default);
+    /// <summary>Places an order from the cart. Repeating a call with the same key replays the first result.</summary>
+    Task<CheckoutResult> CheckoutAsync(int userId, string idempotencyKey, CheckoutRequest request, CancellationToken ct = default);
     Task<PagedResult<OrderDto>> GetOrdersAsync(OrderQueryParameters query, int? userId, CancellationToken ct = default);
     Task<OrderDto> GetByIdAsync(int orderId, int requesterId, bool isAdmin, CancellationToken ct = default);
     Task<OrderDto> UpdateStatusAsync(int orderId, UpdateOrderStatusRequest request, CancellationToken ct = default);

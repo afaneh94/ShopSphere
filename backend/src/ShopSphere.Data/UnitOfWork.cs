@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using ShopSphere.Core.Exceptions;
@@ -18,6 +19,7 @@ public sealed class UnitOfWork(ShopSphereDbContext context) : IUnitOfWork
     private IReportRepository? _reports;
     private IOutboxRepository? _outbox;
     private INotificationRepository? _notifications;
+    private IIdempotencyRepository? _idempotency;
 
     public IUserRepository Users => _users ??= new UserRepository(context);
     public IRefreshTokenRepository RefreshTokens => _refreshTokens ??= new RefreshTokenRepository(context);
@@ -28,6 +30,7 @@ public sealed class UnitOfWork(ShopSphereDbContext context) : IUnitOfWork
     public IReportRepository Reports => _reports ??= new ReportRepository(context);
     public IOutboxRepository Outbox => _outbox ??= new OutboxRepository(context);
     public INotificationRepository Notifications => _notifications ??= new NotificationRepository(context);
+    public IIdempotencyRepository IdempotencyRecords => _idempotency ??= new IdempotencyRepository(context);
 
     public async Task<int> SaveChangesAsync(CancellationToken ct = default)
     {
@@ -38,6 +41,11 @@ public sealed class UnitOfWork(ShopSphereDbContext context) : IUnitOfWork
         catch (DbUpdateConcurrencyException ex)
         {
             throw new ConcurrencyException("The data was modified by another request. Please reload and try again.", ex);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            // 2601 = duplicate key in unique index, 2627 = unique/primary key constraint violation.
+            throw new DuplicateKeyException("A row with the same unique key already exists.", ex);
         }
     }
 

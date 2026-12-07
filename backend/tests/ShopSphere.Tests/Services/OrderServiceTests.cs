@@ -23,6 +23,8 @@ public class OrderServiceTests
 
     public OrderServiceTests() => _seed = _db.Seed();
 
+    private static string NewKey() => Guid.NewGuid().ToString();
+
     private OrderService CreateOrderService() =>
         new(new UnitOfWork(_db.CreateContext()), TestTelemetry.Create(), TimeProvider.System, NullLogger<OrderService>.Instance);
 
@@ -36,7 +38,7 @@ public class OrderServiceTests
         await AddToCart(_seed.PhoneId, 2);
         await AddToCart(_seed.CableId, 3);
 
-        var order = await CreateOrderService().CheckoutAsync(_seed.CustomerId, Address);
+        var order = (await CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address)).Order;
 
         Assert.Equal("Pending", order.Status);
         Assert.Equal(2 * 500m + 3 * 9.99m, order.TotalAmount);
@@ -52,7 +54,7 @@ public class OrderServiceTests
     public async Task Checkout_SnapshotsUnitPrice_SoLaterPriceChangesDoNotAffectOrder()
     {
         await AddToCart(_seed.PhoneId, 1);
-        var order = await CreateOrderService().CheckoutAsync(_seed.CustomerId, Address);
+        var order = (await CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address)).Order;
 
         await using (var db = _db.CreateContext())
         {
@@ -68,7 +70,7 @@ public class OrderServiceTests
     [Fact]
     public async Task Checkout_WithEmptyCart_Throws()
     {
-        await Assert.ThrowsAsync<BusinessRuleException>(() => CreateOrderService().CheckoutAsync(_seed.CustomerId, Address));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address));
     }
 
     [Fact]
@@ -82,7 +84,7 @@ public class OrderServiceTests
             await db.SaveChangesAsync();
         }
 
-        await Assert.ThrowsAsync<BusinessRuleException>(() => CreateOrderService().CheckoutAsync(_seed.CustomerId, Address));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address));
 
         await using var verify = _db.CreateContext();
         Assert.Equal(100, (await verify.Products.FindAsync(_seed.CableId))!.Stock);
@@ -107,13 +109,15 @@ public class OrderServiceTests
         users.Setup(r => r.GetByIdAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(new User { Id = 7, Email = "u@test.local" });
         uow.SetupGet(u => u.Users).Returns(users.Object);
         uow.SetupGet(u => u.Outbox).Returns(Mock.Of<IOutboxRepository>());
+        uow.SetupGet(u => u.IdempotencyRecords).Returns(Mock.Of<IIdempotencyRepository>());
         uow.Setup(u => u.BeginTransactionAsync(It.IsAny<CancellationToken>())).ReturnsAsync(transaction.Object);
-        uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
-           .ThrowsAsync(new ConcurrencyException("rowversion mismatch"));
+        uow.SetupSequence(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+           .ReturnsAsync(1) // idempotency key claimed
+           .ThrowsAsync(new ConcurrencyException("rowversion mismatch")); // stock update loses the race
 
         var service = new OrderService(uow.Object, TestTelemetry.Create(), TimeProvider.System, NullLogger<OrderService>.Instance);
 
-        await Assert.ThrowsAsync<ConflictException>(() => service.CheckoutAsync(7, Address));
+        await Assert.ThrowsAsync<ConflictException>(() => service.CheckoutAsync(7, NewKey(), Address));
         transaction.Verify(t => t.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
         transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -122,7 +126,7 @@ public class OrderServiceTests
     public async Task UpdateStatus_Cancel_RestoresStock()
     {
         await AddToCart(_seed.PhoneId, 3);
-        var order = await CreateOrderService().CheckoutAsync(_seed.CustomerId, Address);
+        var order = (await CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address)).Order;
 
         var cancelled = await CreateOrderService().UpdateStatusAsync(order.Id, new UpdateOrderStatusRequest(OrderStatus.Cancelled));
 
@@ -136,7 +140,7 @@ public class OrderServiceTests
     public async Task UpdateStatus_FollowsLifecycle_AndRejectsInvalidTransition()
     {
         await AddToCart(_seed.CableId, 1);
-        var order = await CreateOrderService().CheckoutAsync(_seed.CustomerId, Address);
+        var order = (await CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address)).Order;
 
         await CreateOrderService().UpdateStatusAsync(order.Id, new UpdateOrderStatusRequest(OrderStatus.Paid));
         var shipped = await CreateOrderService().UpdateStatusAsync(order.Id, new UpdateOrderStatusRequest(OrderStatus.Shipped));
@@ -150,7 +154,7 @@ public class OrderServiceTests
     public async Task GetById_OtherCustomersOrder_IsNotFound_ButAdminCanSeeIt()
     {
         await AddToCart(_seed.CableId, 1);
-        var order = await CreateOrderService().CheckoutAsync(_seed.CustomerId, Address);
+        var order = (await CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address)).Order;
 
         await Assert.ThrowsAsync<NotFoundException>(() =>
             CreateOrderService().GetByIdAsync(order.Id, _seed.OtherCustomerId, isAdmin: false));
@@ -163,14 +167,57 @@ public class OrderServiceTests
     public async Task GetOrders_ForCustomer_ReturnsOnlyOwnOrders()
     {
         await AddToCart(_seed.CableId, 1);
-        await CreateOrderService().CheckoutAsync(_seed.CustomerId, Address);
+        await CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address);
         await AddToCart(_seed.CableId, 1, _seed.OtherCustomerId);
-        await CreateOrderService().CheckoutAsync(_seed.OtherCustomerId, Address);
+        await CreateOrderService().CheckoutAsync(_seed.OtherCustomerId, NewKey(), Address);
 
         var mine = await CreateOrderService().GetOrdersAsync(new OrderQueryParameters(), _seed.CustomerId);
         var all = await CreateOrderService().GetOrdersAsync(new OrderQueryParameters(), userId: null);
 
         Assert.Equal(1, mine.TotalCount);
         Assert.Equal(2, all.TotalCount);
+    }
+
+    [Fact]
+    public async Task Checkout_RetriedWithSameKey_ReplaysOriginalOrder_WithoutChargingStockTwice()
+    {
+        await AddToCart(_seed.PhoneId, 2);
+        var key = NewKey();
+
+        var first = await CreateOrderService().CheckoutAsync(_seed.CustomerId, key, Address);
+        var retry = await CreateOrderService().CheckoutAsync(_seed.CustomerId, key, Address);
+
+        Assert.False(first.Replayed);
+        Assert.True(retry.Replayed);
+        Assert.Equal(first.Order.Id, retry.Order.Id);
+        Assert.Equal(first.Order.OrderNumber, retry.Order.OrderNumber);
+
+        await using var verify = _db.CreateContext();
+        Assert.Single(verify.Orders);
+        Assert.Equal(3, (await verify.Products.FindAsync(_seed.PhoneId))!.Stock);
+    }
+
+    [Fact]
+    public async Task Checkout_SameKeyDifferentPayload_IsRejected()
+    {
+        await AddToCart(_seed.PhoneId, 1);
+        var key = NewKey();
+        await CreateOrderService().CheckoutAsync(_seed.CustomerId, key, Address);
+
+        await Assert.ThrowsAsync<IdempotencyKeyReusedException>(() =>
+            CreateOrderService().CheckoutAsync(_seed.CustomerId, key, Address with { City = "Elsewhere" }));
+    }
+
+    [Fact]
+    public async Task Checkout_WritesOrderPlacedOutboxMessage_InSameSave()
+    {
+        await AddToCart(_seed.CableId, 1);
+        var order = (await CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address)).Order;
+
+        await using var verify = _db.CreateContext();
+        var message = Assert.Single(verify.OutboxMessages);
+        Assert.Equal(Core.Events.OrderEventTypes.OrderPlaced, message.Type);
+        Assert.Equal(order.Id, message.Deserialize<Core.Events.OrderPlaced>().OrderId);
+        Assert.Null(message.ProcessedAt);
     }
 }

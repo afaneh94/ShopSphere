@@ -21,3 +21,9 @@ public sealed class ConcurrencyException(string message, Exception? inner = null
 
 /// <summary>The client's precondition (If-Match) no longer matches the current state of the resource.</summary>
 public sealed class PreconditionFailedException(string message) : AppException(message);
+
+/// <summary>An Idempotency-Key was reused with a different request payload.</summary>
+public sealed class IdempotencyKeyReusedException(string message) : AppException(message);
+
+/// <summary>Raised by the data layer when a unique index rejects an insert.</summary>
+public sealed class DuplicateKeyException(string message, Exception? inner = null) : Exception(message, inner);

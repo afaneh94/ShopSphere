@@ -43,6 +43,14 @@ public interface INotificationRepository
     Task<IReadOnlyList<Notification>> GetLatestForUserAsync(int userId, int take, CancellationToken ct = default);
 }
 
+public interface IIdempotencyRepository
+{
+    void Add(IdempotencyRecord record);
+
+    /// <summary>Reads straight from the database (untracked), so it sees records committed by concurrent requests.</summary>
+    Task<IdempotencyRecord?> FindAsync(int userId, string key, CancellationToken ct = default);
+}
+
 public interface ICategoryRepository : IRepository<Category>
 {
     Task<IReadOnlyList<(Category Category, int ProductCount)>> ListWithProductCountsAsync(CancellationToken ct = default);

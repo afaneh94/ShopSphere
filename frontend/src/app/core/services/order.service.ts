@@ -11,8 +11,12 @@ export class OrderService {
   private readonly ordersUrl = `${environment.apiUrl}/orders`;
   private readonly adminUrl = `${environment.apiUrl}/admin`;
 
-  checkout(request: CheckoutRequest): Observable<Order> {
-    return this.http.post<Order>(`${this.ordersUrl}/checkout`, request);
+  /**
+   * The Idempotency-Key makes the POST safe to retry: the API returns the original order for a repeated
+   * key instead of placing a second one.
+   */
+  checkout(request: CheckoutRequest, idempotencyKey: string): Observable<Order> {
+    return this.http.post<Order>(`${this.ordersUrl}/checkout`, request, { headers: { 'Idempotency-Key': idempotencyKey } });
   }
 
   getMyOrders(query: OrderQuery): Observable<PagedResult<Order>> {
