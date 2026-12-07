@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShopSphere.Core.DTOs;
 using ShopSphere.Core.Exceptions;
@@ -15,7 +16,9 @@ public class AuthAndCatalogServiceTests
     private AuthService CreateAuthService()
     {
         var jwt = Options.Create(new JwtSettings { SigningKey = "unit-test-signing-key-at-least-32-bytes-long!" });
-        return new AuthService(new UnitOfWork(_db.CreateContext()), new PasswordHasher(), new TokenService(jwt, TimeProvider.System));
+        return new AuthService(
+            new UnitOfWork(_db.CreateContext()), new PasswordHasher(), new TokenService(jwt, TimeProvider.System),
+            jwt, TimeProvider.System, NullLogger<AuthService>.Instance);
     }
 
     [Fact]
@@ -25,7 +28,8 @@ public class AuthAndCatalogServiceTests
 
         var login = await CreateAuthService().LoginAsync(new LoginRequest("new.user@example.com", "Passw0rd!"));
 
-        Assert.False(string.IsNullOrWhiteSpace(login.Token));
+        Assert.False(string.IsNullOrWhiteSpace(login.AccessToken));
+        Assert.False(string.IsNullOrWhiteSpace(login.RefreshToken));
         Assert.Equal("Customer", login.User.Role);
         Assert.Equal("new.user@example.com", login.User.Email);
     }

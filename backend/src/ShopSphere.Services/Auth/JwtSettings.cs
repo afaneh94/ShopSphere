@@ -20,4 +20,8 @@ public sealed class JwtSettings
     /// <summary>Access tokens are short-lived; a refresh token renews them.</summary>
     [Range(1, 60)]
     public int AccessTokenMinutes { get; init; } = 15;
+
+    /// <summary>Sliding lifetime of a refresh token; every rotation starts a new window.</summary>
+    [Range(1, 90)]
+    public int RefreshTokenDays { get; init; } = 7;
 }

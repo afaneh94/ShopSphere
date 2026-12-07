@@ -9,6 +9,20 @@ public interface IUserRepository : IRepository<User>
     Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
 }
 
+public interface IRefreshTokenRepository : IRepository<RefreshToken>
+{
+    Task<RefreshToken?> GetByHashAsync(string tokenHash, CancellationToken ct = default);
+
+    /// <summary>
+    /// Atomically revokes a token only if it is still active (conditional UPDATE). Returns false when another
+    /// request revoked it first, which is how two concurrent refreshes with the same token are told apart.
+    /// </summary>
+    Task<bool> TryRevokeAsync(int id, DateTime now, string reason, string? replacedByTokenHash, CancellationToken ct = default);
+
+    /// <summary>Revokes every still-active token of a family. Returns the number of tokens revoked.</summary>
+    Task<int> RevokeFamilyAsync(Guid familyId, DateTime now, string reason, CancellationToken ct = default);
+}
+
 public interface ICategoryRepository : IRepository<Category>
 {
     Task<IReadOnlyList<(Category Category, int ProductCount)>> ListWithProductCountsAsync(CancellationToken ct = default);

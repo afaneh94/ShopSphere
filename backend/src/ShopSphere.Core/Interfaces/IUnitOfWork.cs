@@ -5,6 +5,7 @@ namespace ShopSphere.Core.Interfaces;
 public interface IUnitOfWork
 {
     IUserRepository Users { get; }
+    IRefreshTokenRepository RefreshTokens { get; }
     ICategoryRepository Categories { get; }
     IProductRepository Products { get; }
     ICartRepository Carts { get; }

@@ -10,6 +10,7 @@ namespace ShopSphere.Data;
 public sealed class UnitOfWork(ShopSphereDbContext context) : IUnitOfWork
 {
     private IUserRepository? _users;
+    private IRefreshTokenRepository? _refreshTokens;
     private ICategoryRepository? _categories;
     private IProductRepository? _products;
     private ICartRepository? _carts;
@@ -17,6 +18,7 @@ public sealed class UnitOfWork(ShopSphereDbContext context) : IUnitOfWork
     private IReportRepository? _reports;
 
     public IUserRepository Users => _users ??= new UserRepository(context);
+    public IRefreshTokenRepository RefreshTokens => _refreshTokens ??= new RefreshTokenRepository(context);
     public ICategoryRepository Categories => _categories ??= new CategoryRepository(context);
     public IProductRepository Products => _products ??= new ProductRepository(context);
     public ICartRepository Carts => _carts ??= new CartRepository(context);

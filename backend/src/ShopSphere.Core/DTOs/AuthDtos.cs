@@ -11,6 +11,13 @@ public sealed record LoginRequest(
     [Required, EmailAddress] string Email,
     [Required] string Password);
 
+public sealed record RefreshTokenRequest([Required, MaxLength(200)] string RefreshToken);
+
 public sealed record UserDto(int Id, string Email, string FullName, string Role);
 
-public sealed record AuthResponse(string Token, DateTime ExpiresAt, UserDto User);
+public sealed record AuthResponse(
+    string AccessToken,
+    DateTime AccessTokenExpiresAt,
+    string RefreshToken,
+    DateTime RefreshTokenExpiresAt,
+    UserDto User);

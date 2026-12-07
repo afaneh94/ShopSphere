@@ -9,6 +9,12 @@ public interface IAuthService
     Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct = default);
     Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default);
     Task<UserDto> GetUserAsync(int userId, CancellationToken ct = default);
+
+    /// <summary>Rotates a refresh token: the presented token is revoked and a new pair is issued.</summary>
+    Task<AuthResponse> RefreshAsync(string refreshToken, CancellationToken ct = default);
+
+    /// <summary>Revokes the session (token family) the refresh token belongs to. Unknown tokens are ignored.</summary>
+    Task LogoutAsync(string refreshToken, CancellationToken ct = default);
 }
 
 public interface ITokenService
