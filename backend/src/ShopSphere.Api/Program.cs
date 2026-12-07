@@ -10,6 +10,7 @@ using ShopSphere.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddStructuredLogging();
+builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
 
 builder.Services
     .AddDataLayer(builder.Configuration)
@@ -30,9 +31,16 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+if (!app.Environment.IsDevelopment())
+{
+    // TLS terminates at the proxy in front of the API; HSTS is only sent on HTTPS responses.
+    app.UseHsts();
+}
 
 if (app.Environment.IsDevelopment())
 {

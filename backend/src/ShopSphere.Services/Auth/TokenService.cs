@@ -16,7 +16,7 @@ public sealed class TokenService(IOptions<JwtSettings> options, TimeProvider clo
     public (string Token, DateTime ExpiresAt) CreateToken(User user)
     {
         var now = clock.GetUtcNow().UtcDateTime;
-        var expiresAt = now.AddMinutes(_settings.ExpiryMinutes);
+        var expiresAt = now.AddMinutes(_settings.AccessTokenMinutes);
 
         // Short JWT claim names; the API disables inbound claim mapping and reads these directly.
         var claims = new[]

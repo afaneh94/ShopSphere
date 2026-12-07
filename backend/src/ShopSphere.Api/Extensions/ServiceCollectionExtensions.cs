@@ -1,6 +1,9 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using ShopSphere.Services.Auth;
@@ -12,18 +15,25 @@ public static class ServiceCollectionExtensions
     public const string CorsPolicy = "frontend";
     public const string AuthRateLimitPolicy = "auth";
 
+    /// <summary>
+    /// JWT bearer authentication. Settings are bound with the options pattern and validated on startup,
+    /// so a missing or weak signing key stops the host before it accepts traffic instead of failing on the
+    /// first login.
+    /// </summary>
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
-        var section = configuration.GetSection(JwtSettings.SectionName);
-        services.Configure<JwtSettings>(section);
-        var settings = section.Get<JwtSettings>() ?? new JwtSettings();
+        services.AddOptions<JwtSettings>()
+            .Bind(configuration.GetSection(JwtSettings.SectionName))
+            .ValidateDataAnnotations()
+            .Validate(s => Encoding.UTF8.GetByteCount(s.SigningKey) >= 32,
+                "Jwt:SigningKey must be configured and at least 32 bytes (256 bits) long.")
+            .ValidateOnStart();
 
-        if (string.IsNullOrWhiteSpace(settings.SigningKey) || Encoding.UTF8.GetByteCount(settings.SigningKey) < 32)
-            throw new InvalidOperationException("Jwt:SigningKey must be configured and at least 32 bytes long.");
-
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(options =>
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<JwtSettings>>((options, jwt) =>
             {
+                var settings = jwt.Value;
                 options.MapInboundClaims = false;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
@@ -46,29 +56,42 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddAuthRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
-        var permitLimit = configuration.GetValue("RateLimiting:AuthPermitLimit", 10);
+        services.AddOptions<RateLimitingSettings>()
+            .Bind(configuration.GetSection(RateLimitingSettings.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
 
-        services.AddRateLimiter(options =>
-        {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.AddPolicy(AuthRateLimitPolicy, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    factory: _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = permitLimit,
-                        Window = TimeSpan.FromMinutes(1),
-                        QueueLimit = 0
-                    }));
-        });
+        services.AddRateLimiter(options => options.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
+        services.AddOptions<RateLimiterOptions>()
+            .Configure<IOptions<RateLimitingSettings>>((options, settings) =>
+                options.AddPolicy(AuthRateLimitPolicy, httpContext =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        factory: _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = settings.Value.AuthPermitLimit,
+                            Window = TimeSpan.FromMinutes(1),
+                            QueueLimit = 0
+                        })));
         return services;
     }
 
     public static IServiceCollection AddFrontendCors(this IServiceCollection services, IConfiguration configuration)
     {
-        var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? ["http://localhost:4202"];
-        services.AddCors(options => options.AddPolicy(CorsPolicy, policy =>
-            policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+        services.AddOptions<CorsSettings>()
+            .Bind(configuration.GetSection(CorsSettings.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddCors();
+        services.AddOptions<CorsOptions>()
+            .Configure<IOptions<CorsSettings>>((options, settings) =>
+                options.AddPolicy(CorsPolicy, policy => policy
+                    .WithOrigins(settings.Value.AllowedOrigins)
+                    .AllowAnyHeader()
+                    .AllowAnyMethod()
+                    // Lets the SPA read these response headers (CORS hides non-safelisted headers by default).
+                    .WithExposedHeaders("ETag", "X-Correlation-ID", "Idempotent-Replayed", "api-supported-versions")));
         return services;
     }
 
@@ -91,7 +114,7 @@ public static class ServiceCollectionExtensions
                 Scheme = "bearer",
                 BearerFormat = "JWT",
                 In = ParameterLocation.Header,
-                Description = "Paste the JWT returned by /api/auth/login.",
+                Description = "Paste the access token returned by /api/v1/auth/login.",
                 Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
             };
             options.AddSecurityDefinition("Bearer", scheme);
