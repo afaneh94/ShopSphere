@@ -21,6 +21,11 @@ Other database-level features: a `rowversion` concurrency token on `Products`, a
 computed column `OrderItems.LineTotal`, check constraints on price, stock and quantity, and
 unique indexes for business keys (email, slugs, order number, one cart per user).
 
+Operational tables added by later migrations: `RefreshTokens` (hashed, rotated refresh tokens),
+`OutboxMessages` (transactional outbox, with a filtered index on pending rows), `Notifications` (unique on
+source message + user, so outbox handlers are idempotent) and `IdempotencyRecords` (unique per user + key).
+See `docs/adr` for the reasoning.
+
 ## Running the scripts
 
 ```bash
