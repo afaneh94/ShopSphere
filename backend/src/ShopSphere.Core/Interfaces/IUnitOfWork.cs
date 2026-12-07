@@ -11,6 +11,8 @@ public interface IUnitOfWork
     ICartRepository Carts { get; }
     IOrderRepository Orders { get; }
     IReportRepository Reports { get; }
+    IOutboxRepository Outbox { get; }
+    INotificationRepository Notifications { get; }
 
     /// <summary>Persists changes. Throws <see cref="Exceptions.ConcurrencyException"/> on rowversion conflicts.</summary>
     Task<int> SaveChangesAsync(CancellationToken ct = default);

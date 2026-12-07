@@ -24,7 +24,7 @@ public class OrderServiceTests
     public OrderServiceTests() => _seed = _db.Seed();
 
     private OrderService CreateOrderService() =>
-        new(new UnitOfWork(_db.CreateContext()), TestTelemetry.Create(), NullLogger<OrderService>.Instance);
+        new(new UnitOfWork(_db.CreateContext()), TestTelemetry.Create(), TimeProvider.System, NullLogger<OrderService>.Instance);
 
     private Task AddToCart(int productId, int quantity, int? userId = null) =>
         new CartService(new UnitOfWork(_db.CreateContext()))
@@ -103,11 +103,15 @@ public class OrderServiceTests
         var uow = new Mock<IUnitOfWork>();
         uow.SetupGet(u => u.Carts).Returns(carts.Object);
         uow.SetupGet(u => u.Orders).Returns(Mock.Of<IOrderRepository>());
+        var users = new Mock<IUserRepository>();
+        users.Setup(r => r.GetByIdAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(new User { Id = 7, Email = "u@test.local" });
+        uow.SetupGet(u => u.Users).Returns(users.Object);
+        uow.SetupGet(u => u.Outbox).Returns(Mock.Of<IOutboxRepository>());
         uow.Setup(u => u.BeginTransactionAsync(It.IsAny<CancellationToken>())).ReturnsAsync(transaction.Object);
         uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
            .ThrowsAsync(new ConcurrencyException("rowversion mismatch"));
 
-        var service = new OrderService(uow.Object, TestTelemetry.Create(), NullLogger<OrderService>.Instance);
+        var service = new OrderService(uow.Object, TestTelemetry.Create(), TimeProvider.System, NullLogger<OrderService>.Instance);
 
         await Assert.ThrowsAsync<ConflictException>(() => service.CheckoutAsync(7, Address));
         transaction.Verify(t => t.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);

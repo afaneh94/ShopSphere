@@ -68,3 +68,8 @@ public interface IReportService
 {
     Task<SalesReportDto> GetSalesReportAsync(DateOnly? fromDate, DateOnly? toDate, int top, CancellationToken ct = default);
 }
+
+public interface INotificationService
+{
+    Task<IReadOnlyList<NotificationDto>> GetLatestAsync(int userId, CancellationToken ct = default);
+}

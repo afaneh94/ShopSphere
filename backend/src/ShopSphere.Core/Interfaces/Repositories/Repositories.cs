@@ -23,6 +23,26 @@ public interface IRefreshTokenRepository : IRepository<RefreshToken>
     Task<int> RevokeFamilyAsync(Guid familyId, DateTime now, string reason, CancellationToken ct = default);
 }
 
+public interface IOutboxRepository
+{
+    void Add(OutboxMessage message);
+    Task<OutboxMessage?> GetByIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Atomically leases up to <paramref name="batchSize"/> due messages for this dispatcher: locked rows are
+    /// skipped (so several instances can poll concurrently), and claimed rows get a lease and an attempt
+    /// counted. Returns the ids of the claimed messages.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ClaimBatchAsync(int batchSize, DateTime now, TimeSpan lease, int maxAttempts, CancellationToken ct = default);
+}
+
+public interface INotificationRepository
+{
+    void Add(Notification notification);
+    Task<bool> ExistsForMessageAsync(Guid sourceMessageId, int userId, CancellationToken ct = default);
+    Task<IReadOnlyList<Notification>> GetLatestForUserAsync(int userId, int take, CancellationToken ct = default);
+}
+
 public interface ICategoryRepository : IRepository<Category>
 {
     Task<IReadOnlyList<(Category Category, int ProductCount)>> ListWithProductCountsAsync(CancellationToken ct = default);

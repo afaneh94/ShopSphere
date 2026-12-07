@@ -5,6 +5,7 @@ using ShopSphere.Core.Domain;
 using ShopSphere.Core.DTOs;
 using ShopSphere.Core.Entities;
 using ShopSphere.Core.Enums;
+using ShopSphere.Core.Events;
 using ShopSphere.Core.Exceptions;
 using ShopSphere.Core.Interfaces;
 using ShopSphere.Core.Interfaces.Services;
@@ -13,13 +14,17 @@ using ShopSphere.Services.Mapping;
 
 namespace ShopSphere.Services.Orders;
 
-public sealed class OrderService(IUnitOfWork uow, ShopSphereTelemetry telemetry, ILogger<OrderService> logger) : IOrderService
+public sealed class OrderService(
+    IUnitOfWork uow,
+    ShopSphereTelemetry telemetry,
+    TimeProvider clock,
+    ILogger<OrderService> logger) : IOrderService
 {
     /// <summary>
-    /// Converts the user's cart into an order atomically: validates stock, decrements it, snapshots prices
-    /// and clears the cart in one transaction. Concurrent purchases of the same product are detected via the
-    /// Product rowversion and surface as <see cref="ConflictException"/> (HTTP 409).
-    /// Payment is simulated: orders start as Pending.
+    /// Converts the user's cart into an order atomically: validates stock, decrements it, snapshots prices,
+    /// clears the cart and records an <see cref="OrderPlaced"/> outbox message in one transaction. Concurrent
+    /// purchases of the same product are detected via the Product rowversion and surface as
+    /// <see cref="ConflictException"/> (HTTP 409). Payment is simulated: orders start as Pending.
     /// </summary>
     public async Task<OrderDto> CheckoutAsync(int userId, CheckoutRequest request, CancellationToken ct = default)
     {
@@ -49,13 +54,18 @@ public sealed class OrderService(IUnitOfWork uow, ShopSphereTelemetry telemetry,
         if (cart is null || cart.Items.Count == 0)
             throw new BusinessRuleException("Your cart is empty.");
 
+        var user = await uow.Users.GetByIdAsync(userId, ct) ?? throw NotFoundException.For("User", userId);
+        var now = clock.GetUtcNow().UtcDateTime;
+
         await using var transaction = await uow.BeginTransactionAsync(ct);
 
         var order = new Order
         {
-            OrderNumber = GenerateOrderNumber(),
+            OrderNumber = GenerateOrderNumber(now),
             UserId = userId,
+            User = user,
             Status = OrderStatus.Pending,
+            CreatedAt = now,
             ShippingFullName = request.FullName.Trim(),
             ShippingAddressLine = request.AddressLine.Trim(),
             ShippingCity = request.City.Trim(),
@@ -89,10 +99,16 @@ public sealed class OrderService(IUnitOfWork uow, ShopSphereTelemetry telemetry,
         order.TotalAmount = order.Items.Sum(i => i.UnitPrice * i.Quantity);
         await uow.Orders.AddAsync(order, ct);
         cart.Items.Clear();
-        cart.UpdatedAt = DateTime.UtcNow;
+        cart.UpdatedAt = now;
 
         try
         {
+            await uow.SaveChangesAsync(ct); // assigns order.Id; the rowversion check on Products happens here
+
+            uow.Outbox.Add(OutboxMessage.Create(OrderEventTypes.OrderPlaced,
+                new OrderPlaced(order.Id, order.OrderNumber, userId, user.Email, order.TotalAmount,
+                    order.Items.Sum(i => i.Quantity), now),
+                now, Activity.Current?.Id));
             await uow.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
@@ -104,8 +120,7 @@ public sealed class OrderService(IUnitOfWork uow, ShopSphereTelemetry telemetry,
         }
 
         logger.LogInformation("Order {OrderNumber} created for user {UserId}, total {Total}", order.OrderNumber, userId, order.TotalAmount);
-        var created = await uow.Orders.GetWithDetailsAsync(order.Id, ct);
-        return (created ?? order).ToDto();
+        return order.ToDto();
     }
 
     public async Task<PagedResult<OrderDto>> GetOrdersAsync(OrderQueryParameters query, int? userId, CancellationToken ct = default)
@@ -128,11 +143,22 @@ public sealed class OrderService(IUnitOfWork uow, ShopSphereTelemetry telemetry,
     public async Task<OrderDto> UpdateStatusAsync(int orderId, UpdateOrderStatusRequest request, CancellationToken ct = default)
     {
         var order = await uow.Orders.GetWithDetailsAsync(orderId, ct) ?? throw NotFoundException.For("Order", orderId);
-        var target = request.Status;
+        await ChangeStatusAsync(order, request.Status, reason: null, ct);
+        return order.ToDto();
+    }
 
-        if (!OrderStatusTransitions.CanTransition(order.Status, target))
-            throw new BusinessRuleException($"Cannot change order status from {order.Status} to {target}.");
+    /// <summary>
+    /// The single path for every status change (admin action or automatic expiry): validates the transition,
+    /// restores stock on cancellation and records an <see cref="OrderStatusChanged"/> outbox message, all in
+    /// one transaction.
+    /// </summary>
+    private async Task ChangeStatusAsync(Order order, OrderStatus target, string? reason, CancellationToken ct)
+    {
+        var previous = order.Status;
+        if (!OrderStatusTransitions.CanTransition(previous, target))
+            throw new BusinessRuleException($"Cannot change order status from {previous} to {target}.");
 
+        var now = clock.GetUtcNow().UtcDateTime;
         await using var transaction = await uow.BeginTransactionAsync(ct);
 
         if (target == OrderStatus.Cancelled)
@@ -143,7 +169,11 @@ public sealed class OrderService(IUnitOfWork uow, ShopSphereTelemetry telemetry,
         }
 
         order.Status = target;
-        order.UpdatedAt = DateTime.UtcNow;
+        order.UpdatedAt = now;
+        uow.Outbox.Add(OutboxMessage.Create(OrderEventTypes.OrderStatusChanged,
+            new OrderStatusChanged(order.Id, order.OrderNumber, order.UserId, order.User?.Email ?? string.Empty,
+                previous.ToString(), target.ToString(), reason, now),
+            now, Activity.Current?.Id));
 
         try
         {
@@ -156,10 +186,9 @@ public sealed class OrderService(IUnitOfWork uow, ShopSphereTelemetry telemetry,
             throw new ConflictException("Product stock changed while cancelling the order. Please retry.");
         }
 
-        logger.LogInformation("Order {OrderId} moved to {Status}", orderId, target);
-        return order.ToDto();
+        logger.LogInformation("Order {OrderId} moved from {PreviousStatus} to {Status}", order.Id, previous, target);
     }
 
-    private static string GenerateOrderNumber() =>
-        $"SS-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+    private static string GenerateOrderNumber(DateTime now) =>
+        $"SS-{now:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
 }

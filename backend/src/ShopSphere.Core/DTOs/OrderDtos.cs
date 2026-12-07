@@ -38,3 +38,5 @@ public sealed class OrderQueryParameters
     public int Page { get => _page; set => _page = value < 1 ? 1 : value; }
     public int PageSize { get => _pageSize; set => _pageSize = Math.Clamp(value, 1, 100); }
 }
+
+public sealed record NotificationDto(int Id, string Title, string Message, DateTime CreatedAt);

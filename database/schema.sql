@@ -409,6 +409,75 @@ BEGIN
     VALUES (N'20261207133227_AddRefreshTokens', N'9.0.23');
 END;
 
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154319_AddOutboxAndNotifications'
+)
+BEGIN
+    CREATE TABLE [Notifications] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [Title] nvarchar(150) NOT NULL,
+        [Message] nvarchar(1000) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL DEFAULT (SYSUTCDATETIME()),
+        [SourceMessageId] uniqueidentifier NOT NULL,
+        CONSTRAINT [PK_Notifications] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Notifications_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154319_AddOutboxAndNotifications'
+)
+BEGIN
+    CREATE TABLE [OutboxMessages] (
+        [Id] uniqueidentifier NOT NULL,
+        [Type] varchar(100) NOT NULL,
+        [Payload] nvarchar(max) NOT NULL,
+        [OccurredAt] datetime2 NOT NULL,
+        [NextAttemptAt] datetime2 NOT NULL,
+        [AttemptCount] int NOT NULL,
+        [ProcessedAt] datetime2 NULL,
+        [LastError] nvarchar(2000) NULL,
+        [TraceParent] varchar(100) NULL,
+        CONSTRAINT [PK_OutboxMessages] PRIMARY KEY ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154319_AddOutboxAndNotifications'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Notifications_SourceMessageId_UserId] ON [Notifications] ([SourceMessageId], [UserId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154319_AddOutboxAndNotifications'
+)
+BEGIN
+    CREATE INDEX [IX_Notifications_UserId_CreatedAt] ON [Notifications] ([UserId], [CreatedAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154319_AddOutboxAndNotifications'
+)
+BEGIN
+    EXEC(N'CREATE INDEX [IX_OutboxMessages_Pending] ON [OutboxMessages] ([NextAttemptAt], [OccurredAt]) INCLUDE ([AttemptCount]) WHERE [ProcessedAt] IS NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207154319_AddOutboxAndNotifications'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207154319_AddOutboxAndNotifications', N'9.0.23');
+END;
+
 COMMIT;
 GO
 

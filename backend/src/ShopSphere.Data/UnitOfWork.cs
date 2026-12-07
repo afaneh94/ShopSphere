@@ -16,6 +16,8 @@ public sealed class UnitOfWork(ShopSphereDbContext context) : IUnitOfWork
     private ICartRepository? _carts;
     private IOrderRepository? _orders;
     private IReportRepository? _reports;
+    private IOutboxRepository? _outbox;
+    private INotificationRepository? _notifications;
 
     public IUserRepository Users => _users ??= new UserRepository(context);
     public IRefreshTokenRepository RefreshTokens => _refreshTokens ??= new RefreshTokenRepository(context);
@@ -24,6 +26,8 @@ public sealed class UnitOfWork(ShopSphereDbContext context) : IUnitOfWork
     public ICartRepository Carts => _carts ??= new CartRepository(context);
     public IOrderRepository Orders => _orders ??= new OrderRepository(context);
     public IReportRepository Reports => _reports ??= new ReportRepository(context);
+    public IOutboxRepository Outbox => _outbox ??= new OutboxRepository(context);
+    public INotificationRepository Notifications => _notifications ??= new NotificationRepository(context);
 
     public async Task<int> SaveChangesAsync(CancellationToken ct = default)
     {

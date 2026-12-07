@@ -14,7 +14,7 @@ builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
 
 builder.Services
     .AddDataLayer(builder.Configuration)
-    .AddServiceLayer()
+    .AddServiceLayer(builder.Configuration)
     .AddJwtAuthentication(builder.Configuration)
     .AddAuthRateLimiting(builder.Configuration)
     .AddFrontendCors(builder.Configuration)
