@@ -157,9 +157,9 @@ export class ProductFormComponent implements OnInit {
       return;
     }
     const value = this.form.getRawValue();
-    const body: ProductUpsert = { ...value, categoryId: value.categoryId!, rowVersion: this.rowVersion };
-    const request = this.isEdit()
-      ? this.catalog.updateProduct(Number(this.id()), body)
+    const body: ProductUpsert = { ...value, categoryId: value.categoryId! };
+    const request = this.isEdit() && this.rowVersion
+      ? this.catalog.updateProduct(Number(this.id()), body, this.rowVersion)
       : this.catalog.createProduct(body);
 
     this.saving.set(true);
@@ -169,8 +169,8 @@ export class ProductFormComponent implements OnInit {
         this.router.navigate(['/admin/products']);
       },
       error: (err: HttpErrorResponse) => {
-        // 409: someone else edited the product since we loaded it (rowversion mismatch). Reload fresh data.
-        if (err.status === 409) this.ngOnInit();
+        // 412: someone else edited the product since we loaded it (If-Match/ETag mismatch). Reload fresh data.
+        if (err.status === 412) this.ngOnInit();
       }
     });
   }

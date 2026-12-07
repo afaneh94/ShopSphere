@@ -18,3 +18,6 @@ public sealed class UnauthorizedException(string message) : AppException(message
 
 /// <summary>Raised by the data layer when an optimistic concurrency check fails.</summary>
 public sealed class ConcurrencyException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>The client's precondition (If-Match) no longer matches the current state of the resource.</summary>
+public sealed class PreconditionFailedException(string message) : AppException(message);

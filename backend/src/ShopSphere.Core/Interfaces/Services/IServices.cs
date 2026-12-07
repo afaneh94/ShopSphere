@@ -36,7 +36,8 @@ public interface IProductService
     Task<PagedResult<ProductDto>> SearchAsync(ProductQueryParameters query, CancellationToken ct = default);
     Task<ProductDto> GetByIdAsync(int id, bool includeInactive, CancellationToken ct = default);
     Task<ProductDto> CreateAsync(ProductUpsertRequest request, CancellationToken ct = default);
-    Task<ProductDto> UpdateAsync(int id, ProductUpsertRequest request, CancellationToken ct = default);
+    /// <summary>Updates a product if its current rowversion still equals <paramref name="expectedRowVersion"/> (If-Match).</summary>
+    Task<ProductDto> UpdateAsync(int id, ProductUpsertRequest request, byte[] expectedRowVersion, CancellationToken ct = default);
     Task DeleteAsync(int id, CancellationToken ct = default);
 }
 

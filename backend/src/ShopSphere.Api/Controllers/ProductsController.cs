@@ -24,10 +24,15 @@ public class ProductsController(IProductService productService) : ControllerBase
         return Ok(await productService.SearchAsync(query, ct));
     }
 
+    /// <summary>Product details. The <c>ETag</c> header is the product's version; send it back as <c>If-Match</c> to update.</summary>
     [HttpGet("{id:int}")]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ProductDto>> GetById(int id, CancellationToken ct) =>
-        Ok(await productService.GetByIdAsync(id, User.IsAdmin(), ct));
+    public async Task<ActionResult<ProductDto>> GetById(int id, CancellationToken ct)
+    {
+        var product = await productService.GetByIdAsync(id, User.IsAdmin(), ct);
+        Response.Headers.ETag = ETags.FromRowVersion(product.RowVersion);
+        return Ok(product);
+    }
 
     [HttpPost]
     [Authorize(Roles = Roles.Admin)]
@@ -38,12 +43,33 @@ public class ProductsController(IProductService productService) : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    /// <summary>Updates a product. Send the last-seen <c>rowVersion</c> to get a 409 if someone else changed it.</summary>
+    /// <summary>
+    /// Updates a product. Requires <c>If-Match</c> with the ETag from the last read: a missing header is
+    /// 428 Precondition Required, a stale one is 412 Precondition Failed (someone else changed it).
+    /// </summary>
     [HttpPut("{id:int}")]
     [Authorize(Roles = Roles.Admin)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<ProductDto>> Update(int id, ProductUpsertRequest request, CancellationToken ct) =>
-        Ok(await productService.UpdateAsync(id, request, ct));
+    [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status412PreconditionFailed)]
+    [ProducesResponseType(StatusCodes.Status428PreconditionRequired)]
+    public async Task<ActionResult<ProductDto>> Update(
+        int id,
+        ProductUpsertRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch,
+        CancellationToken ct)
+    {
+        if (!ETags.TryParseIfMatch(ifMatch, out var expectedVersion))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status428PreconditionRequired,
+                title: "Precondition required",
+                detail: "Send the product's current ETag in an If-Match header to update it.");
+        }
+
+        var updated = await productService.UpdateAsync(id, request, expectedVersion, ct);
+        Response.Headers.ETag = ETags.FromRowVersion(updated.RowVersion);
+        return Ok(updated);
+    }
 
     /// <summary>Soft-deletes (deactivates) a product.</summary>
     [HttpDelete("{id:int}")]

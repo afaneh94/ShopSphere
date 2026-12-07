@@ -43,9 +43,6 @@ public sealed record ProductUpsertRequest
     public int CategoryId { get; init; }
 
     public bool IsActive { get; init; } = true;
-
-    /// <summary>Base64 rowversion from the last read; enables optimistic concurrency on update.</summary>
-    public string? RowVersion { get; init; }
 }
 
 public enum ProductSortBy { Newest, Name, Price }

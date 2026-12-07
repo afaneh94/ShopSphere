@@ -75,7 +75,6 @@ export interface ProductUpsert {
   imageUrl: string;
   categoryId: number;
   isActive: boolean;
-  rowVersion?: string | null;
 }
 
 export type ProductSortBy = 'Newest' | 'Name' | 'Price';

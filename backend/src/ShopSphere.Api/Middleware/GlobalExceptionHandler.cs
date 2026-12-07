@@ -53,6 +53,7 @@ public sealed class GlobalExceptionHandler(
         NotFoundException => (StatusCodes.Status404NotFound, "Resource not found"),
         BusinessRuleException => (StatusCodes.Status400BadRequest, "Business rule violation"),
         ConflictException or ConcurrencyException => (StatusCodes.Status409Conflict, "Conflict"),
+        PreconditionFailedException => (StatusCodes.Status412PreconditionFailed, "Precondition failed"),
         UnauthorizedException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
         ForbiddenException => (StatusCodes.Status403Forbidden, "Forbidden"),
         _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")

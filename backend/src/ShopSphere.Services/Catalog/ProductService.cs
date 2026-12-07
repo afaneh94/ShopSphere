@@ -40,14 +40,21 @@ public sealed class ProductService(IUnitOfWork uow) : IProductService
         return (await uow.Products.GetWithCategoryAsync(product.Id, ct))!.ToDto();
     }
 
-    public async Task<ProductDto> UpdateAsync(int id, ProductUpsertRequest request, CancellationToken ct = default)
+    public async Task<ProductDto> UpdateAsync(int id, ProductUpsertRequest request, byte[] expectedRowVersion, CancellationToken ct = default)
     {
+        const string staleMessage = "This product was changed by someone else. Reload it and try again.";
+
         var product = await uow.Products.GetWithCategoryAsync(id, ct) ?? throw NotFoundException.For("Product", id);
+
+        // Cheap early exit when the client's version is already stale...
+        if (!product.RowVersion.AsSpan().SequenceEqual(expectedRowVersion))
+            throw new PreconditionFailedException(staleMessage);
+
         await EnsureCategoryExists(request.CategoryId, ct);
 
-        // Optimistic concurrency: if the client sent the rowversion it last saw, EF will compare it on save.
-        if (!string.IsNullOrWhiteSpace(request.RowVersion))
-            uow.Products.SetOriginalRowVersion(product, Convert.FromBase64String(request.RowVersion));
+        // ...and the authoritative check: EF adds "WHERE RowVersion = @expected" to the UPDATE, which also
+        // catches a write that lands between our read and our save.
+        uow.Products.SetOriginalRowVersion(product, expectedRowVersion);
 
         var slug = product.Name == request.Name ? product.Slug : await UniqueSlugAsync(request.Name, id, ct);
         Apply(product, request, slug);
@@ -59,7 +66,7 @@ public sealed class ProductService(IUnitOfWork uow) : IProductService
         }
         catch (ConcurrencyException)
         {
-            throw new ConflictException("This product was changed by someone else. Reload it and try again.");
+            throw new PreconditionFailedException(staleMessage);
         }
 
         return (await uow.Products.GetWithCategoryAsync(id, ct))!.ToDto();

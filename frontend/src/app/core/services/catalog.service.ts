@@ -23,8 +23,9 @@ export class CatalogService {
     return this.http.post<Product>(this.productsUrl, body);
   }
 
-  updateProduct(id: number, body: ProductUpsert): Observable<Product> {
-    return this.http.put<Product>(`${this.productsUrl}/${id}`, body);
+  /** Optimistic concurrency: the update only applies if the product still has the version we read. */
+  updateProduct(id: number, body: ProductUpsert, rowVersion: string): Observable<Product> {
+    return this.http.put<Product>(`${this.productsUrl}/${id}`, body, { headers: { 'If-Match': `"${rowVersion}"` } });
   }
 
   deleteProduct(id: number): Observable<void> {
