@@ -1,0 +1,20 @@
+namespace ShopSphere.Core.Exceptions;
+
+/// <summary>Base type for expected, client-facing errors that map to 4xx responses.</summary>
+public abstract class AppException(string message) : Exception(message);
+
+public sealed class NotFoundException(string message) : AppException(message)
+{
+    public static NotFoundException For(string entity, object key) => new($"{entity} '{key}' was not found.");
+}
+
+public sealed class BusinessRuleException(string message) : AppException(message);
+
+public sealed class ConflictException(string message) : AppException(message);
+
+public sealed class ForbiddenException(string message) : AppException(message);
+
+public sealed class UnauthorizedException(string message) : AppException(message);
+
+/// <summary>Raised by the data layer when an optimistic concurrency check fails.</summary>
+public sealed class ConcurrencyException(string message, Exception? inner = null) : Exception(message, inner);

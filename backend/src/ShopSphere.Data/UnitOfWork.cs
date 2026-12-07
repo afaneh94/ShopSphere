@@ -1,0 +1,50 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using ShopSphere.Core.Exceptions;
+using ShopSphere.Core.Interfaces;
+using ShopSphere.Core.Interfaces.Repositories;
+using ShopSphere.Data.Repositories;
+
+namespace ShopSphere.Data;
+
+public sealed class UnitOfWork(ShopSphereDbContext context) : IUnitOfWork
+{
+    private IUserRepository? _users;
+    private ICategoryRepository? _categories;
+    private IProductRepository? _products;
+    private ICartRepository? _carts;
+    private IOrderRepository? _orders;
+    private IReportRepository? _reports;
+
+    public IUserRepository Users => _users ??= new UserRepository(context);
+    public ICategoryRepository Categories => _categories ??= new CategoryRepository(context);
+    public IProductRepository Products => _products ??= new ProductRepository(context);
+    public ICartRepository Carts => _carts ??= new CartRepository(context);
+    public IOrderRepository Orders => _orders ??= new OrderRepository(context);
+    public IReportRepository Reports => _reports ??= new ReportRepository(context);
+
+    public async Task<int> SaveChangesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            return await context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConcurrencyException("The data was modified by another request. Please reload and try again.", ex);
+        }
+    }
+
+    public async Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken ct = default)
+    {
+        var transaction = await context.Database.BeginTransactionAsync(ct);
+        return new EfTransaction(transaction);
+    }
+
+    private sealed class EfTransaction(IDbContextTransaction transaction) : IUnitOfWorkTransaction
+    {
+        public Task CommitAsync(CancellationToken ct = default) => transaction.CommitAsync(ct);
+        public Task RollbackAsync(CancellationToken ct = default) => transaction.RollbackAsync(ct);
+        public ValueTask DisposeAsync() => transaction.DisposeAsync();
+    }
+}
