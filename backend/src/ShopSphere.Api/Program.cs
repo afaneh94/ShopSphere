@@ -17,7 +17,8 @@ builder.Services
     .AddJwtAuthentication(builder.Configuration)
     .AddAuthRateLimiting(builder.Configuration)
     .AddFrontendCors(builder.Configuration)
-    .AddSwaggerWithJwt();
+    .AddSwaggerWithJwt()
+    .AddShopSphereTelemetry(builder.Configuration);
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

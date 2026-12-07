@@ -3,6 +3,7 @@ using ShopSphere.Core.Interfaces.Services;
 using ShopSphere.Services.Auth;
 using ShopSphere.Services.Carts;
 using ShopSphere.Services.Catalog;
+using ShopSphere.Services.Diagnostics;
 using ShopSphere.Services.Orders;
 using ShopSphere.Services.Reports;
 
@@ -13,6 +14,7 @@ public static class DependencyInjection
     public static IServiceCollection AddServiceLayer(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ShopSphereTelemetry>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITokenService, TokenService>();
         services.AddScoped<IAuthService, AuthService>();
