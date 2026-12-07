@@ -60,6 +60,15 @@ public sealed class OrderService(
                 outcome = CheckoutOutcome.Replayed;
                 return Replay(existing, requestHash);
             }
+            catch (BusinessRuleException)
+            {
+                // A same-key duplicate may have committed between our first lookup and our cart read, so the cart
+                // we saw was already empty. If so the order exists: replay it instead of reporting "cart is empty".
+                existing = await uow.IdempotencyRecords.FindAsync(userId, idempotencyKey, ct);
+                if (existing?.ResponseBody is null) throw;
+                outcome = CheckoutOutcome.Replayed;
+                return Replay(existing, requestHash);
+            }
 
             outcome = CheckoutOutcome.Placed;
             telemetry.OrderPlaced(order.TotalAmount);

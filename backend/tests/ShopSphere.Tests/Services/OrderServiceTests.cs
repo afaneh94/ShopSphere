@@ -198,6 +198,34 @@ public class OrderServiceTests
     }
 
     [Fact]
+    public async Task Checkout_DuplicateThatCommittedAfterOurLookup_IsReplayed_NotReportedAsEmptyCart()
+    {
+        // The first request completes for real, leaving its idempotency record and an empty cart.
+        await AddToCart(_seed.PhoneId, 1);
+        var key = NewKey();
+        var original = await CreateOrderService().CheckoutAsync(_seed.CustomerId, key, Address);
+        await using var verify = _db.CreateContext();
+        var record = await verify.IdempotencyRecords.SingleAsync();
+
+        // The duplicate's first lookup ran before that commit (null); it then reads the now-empty cart.
+        var records = new Mock<IIdempotencyRepository>();
+        records.SetupSequence(r => r.FindAsync(_seed.CustomerId, key, It.IsAny<CancellationToken>()))
+               .ReturnsAsync((IdempotencyRecord?)null)
+               .ReturnsAsync(record);
+        var carts = new Mock<ICartRepository>();
+        carts.Setup(r => r.GetByUserIdAsync(_seed.CustomerId, It.IsAny<CancellationToken>())).ReturnsAsync(new Cart { UserId = _seed.CustomerId });
+        var uow = new Mock<IUnitOfWork>();
+        uow.SetupGet(u => u.IdempotencyRecords).Returns(records.Object);
+        uow.SetupGet(u => u.Carts).Returns(carts.Object);
+        var service = new OrderService(uow.Object, TestCache.Create(), TestTelemetry.Create(), TimeProvider.System, NullLogger<OrderService>.Instance);
+
+        var duplicate = await service.CheckoutAsync(_seed.CustomerId, key, Address);
+
+        Assert.True(duplicate.Replayed);
+        Assert.Equal(original.Order.Id, duplicate.Order.Id);
+    }
+
+    [Fact]
     public async Task Checkout_SameKeyDifferentPayload_IsRejected()
     {
         await AddToCart(_seed.PhoneId, 1);
