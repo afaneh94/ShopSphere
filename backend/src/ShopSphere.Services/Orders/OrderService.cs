@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using ShopSphere.Core.Common;
 using ShopSphere.Core.Domain;
@@ -7,11 +8,12 @@ using ShopSphere.Core.Enums;
 using ShopSphere.Core.Exceptions;
 using ShopSphere.Core.Interfaces;
 using ShopSphere.Core.Interfaces.Services;
+using ShopSphere.Services.Diagnostics;
 using ShopSphere.Services.Mapping;
 
 namespace ShopSphere.Services.Orders;
 
-public sealed class OrderService(IUnitOfWork uow, ILogger<OrderService> logger) : IOrderService
+public sealed class OrderService(IUnitOfWork uow, ShopSphereTelemetry telemetry, ILogger<OrderService> logger) : IOrderService
 {
     /// <summary>
     /// Converts the user's cart into an order atomically: validates stock, decrements it, snapshots prices
@@ -20,6 +22,28 @@ public sealed class OrderService(IUnitOfWork uow, ILogger<OrderService> logger) 
     /// Payment is simulated: orders start as Pending.
     /// </summary>
     public async Task<OrderDto> CheckoutAsync(int userId, CheckoutRequest request, CancellationToken ct = default)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var outcome = CheckoutOutcome.Rejected;
+        try
+        {
+            var order = await PlaceOrderAsync(userId, request, ct);
+            outcome = CheckoutOutcome.Placed;
+            telemetry.OrderPlaced(order.TotalAmount);
+            return order;
+        }
+        catch (ConflictException)
+        {
+            outcome = CheckoutOutcome.Conflict;
+            throw;
+        }
+        finally
+        {
+            telemetry.CheckoutCompleted(outcome, Stopwatch.GetElapsedTime(started));
+        }
+    }
+
+    private async Task<OrderDto> PlaceOrderAsync(int userId, CheckoutRequest request, CancellationToken ct)
     {
         var cart = await uow.Carts.GetByUserIdAsync(userId, ct);
         if (cart is null || cart.Items.Count == 0)
