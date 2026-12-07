@@ -46,6 +46,8 @@ dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1716.severity = suggestion
 # ConfigureAwait(false) is unnecessary in ASP.NET Core (no SynchronizationContext).
 dotnet_diagnostic.CA2007.severity = none
+# Every async call must forward the CancellationToken it has been given.
+dotnet_diagnostic.CA2016.severity = error
 
 [backend/tests/**.cs]
 # Test method names use Method_Scenario_Expectation underscores on purpose.
