@@ -3,7 +3,7 @@
 # Build context is the repository root so the shared .editorconfig (analyzer severities) applies:
 #   docker build -f backend/Dockerfile -t shopsphere-api .
 
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Restore in its own layer: only invalidated when project files or central package versions change.
