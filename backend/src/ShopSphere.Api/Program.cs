@@ -2,11 +2,14 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using ShopSphere.Api.Extensions;
 using ShopSphere.Api.Middleware;
+using ShopSphere.Api.Observability;
 using ShopSphere.Data;
 using ShopSphere.Data.Seed;
 using ShopSphere.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.AddStructuredLogging();
 
 builder.Services
     .AddDataLayer(builder.Configuration)
@@ -24,6 +27,8 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 var app = builder.Build();
 
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -49,7 +54,7 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" })).ExcludeFromDescription();
 
-app.Run();
+await app.RunAsync();
 
 // Exposed for WebApplicationFactory-based integration tests.
 public partial class Program;

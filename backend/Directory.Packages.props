@@ -18,6 +18,10 @@
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="7.3.2" />
   </ItemGroup>
 
+  <ItemGroup Label="Observability">
+    <PackageVersion Include="Serilog.AspNetCore" Version="9.0.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Tests">
     <PackageVersion Include="coverlet.collector" Version="6.0.2" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="9.0.23" />
