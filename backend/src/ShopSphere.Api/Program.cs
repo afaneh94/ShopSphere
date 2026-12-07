@@ -13,7 +13,7 @@ builder.AddStructuredLogging();
 builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
 
 builder.Services
-    .AddDataLayer(builder.Configuration)
+    .AddDataLayer()
     .AddServiceLayer(builder.Configuration)
     .AddShopSphereCaching(builder.Configuration)
     .AddJwtAuthentication(builder.Configuration)
