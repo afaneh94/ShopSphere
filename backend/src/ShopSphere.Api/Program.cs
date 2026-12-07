@@ -18,7 +18,8 @@ builder.Services
     .AddAuthRateLimiting(builder.Configuration)
     .AddFrontendCors(builder.Configuration)
     .AddSwaggerWithJwt()
-    .AddShopSphereTelemetry(builder.Configuration);
+    .AddShopSphereTelemetry(builder.Configuration)
+    .AddShopSphereHealthChecks();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -53,7 +54,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok(new { status = "Healthy" })).ExcludeFromDescription();
+app.MapShopSphereHealthChecks();
 
 await app.RunAsync();
 
