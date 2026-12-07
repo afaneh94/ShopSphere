@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopSphere.Api.Extensions;
@@ -9,7 +10,8 @@ namespace ShopSphere.Api.Controllers;
 
 [ApiController]
 [Authorize]
-[Route("api/orders")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/orders")]
 [Produces("application/json")]
 public class OrdersController(IOrderService orderService) : ControllerBase
 {

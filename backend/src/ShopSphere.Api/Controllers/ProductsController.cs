@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopSphere.Api.Extensions;
@@ -8,7 +9,8 @@ using ShopSphere.Core.Interfaces.Services;
 namespace ShopSphere.Api.Controllers;
 
 [ApiController]
-[Route("api/products")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/products")]
 [Produces("application/json")]
 public class ProductsController(IProductService productService) : ControllerBase
 {

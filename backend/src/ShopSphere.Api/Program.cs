@@ -18,6 +18,7 @@ builder.Services
     .AddJwtAuthentication(builder.Configuration)
     .AddAuthRateLimiting(builder.Configuration)
     .AddFrontendCors(builder.Configuration)
+    .AddVersionedApi()
     .AddSwaggerWithJwt()
     .AddShopSphereTelemetry(builder.Configuration)
     .AddShopSphereHealthChecks();

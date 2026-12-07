@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,7 +9,8 @@ using ShopSphere.Core.Interfaces.Services;
 namespace ShopSphere.Api.Controllers;
 
 [ApiController]
-[Route("api/auth")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/auth")]
 [Produces("application/json")]
 public class AuthController(IAuthService authService) : ControllerBase
 {

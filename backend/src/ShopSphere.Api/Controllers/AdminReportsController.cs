@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopSphere.Core.Common;
@@ -8,7 +9,8 @@ namespace ShopSphere.Api.Controllers;
 
 [ApiController]
 [Authorize(Roles = Roles.Admin)]
-[Route("api/admin/reports")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/admin/reports")]
 [Produces("application/json")]
 public class AdminReportsController(IReportService reportService) : ControllerBase
 {

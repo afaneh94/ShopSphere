@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopSphere.Core.Common;
@@ -7,7 +8,8 @@ using ShopSphere.Core.Interfaces.Services;
 namespace ShopSphere.Api.Controllers;
 
 [ApiController]
-[Route("api/categories")]
+[ApiVersion(1.0)]
+[Route("api/v{version:apiVersion}/categories")]
 [Produces("application/json")]
 public class CategoriesController(ICategoryService categoryService) : ControllerBase
 {

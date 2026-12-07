@@ -1,5 +1,6 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.RateLimiting;
@@ -92,6 +93,28 @@ public static class ServiceCollectionExtensions
                     .AllowAnyMethod()
                     // Lets the SPA read these response headers (CORS hides non-safelisted headers by default).
                     .WithExposedHeaders("ETag", "X-Correlation-ID", "Idempotent-Replayed", "api-supported-versions")));
+        return services;
+    }
+
+    /// <summary>
+    /// URL-segment versioning (<c>/api/v1/...</c>): visible in logs, trivially cacheable and routable by a
+    /// gateway. Unknown versions do not match any route (ProblemDetails 404); supported versions are reported in
+    /// the <c>api-supported-versions</c> response header.
+    /// </summary>
+    public static IServiceCollection AddVersionedApi(this IServiceCollection services)
+    {
+        services.AddApiVersioning(options =>
+            {
+                options.DefaultApiVersion = new ApiVersion(1, 0);
+                options.ReportApiVersions = true;
+                options.ApiVersionReader = new UrlSegmentApiVersionReader();
+            })
+            .AddMvc()
+            .AddApiExplorer(options =>
+            {
+                options.GroupNameFormat = "'v'VVV";
+                options.SubstituteApiVersionInUrl = true;
+            });
         return services;
     }
 
