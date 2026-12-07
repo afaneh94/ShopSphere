@@ -21,11 +21,16 @@ public sealed class ProductService(IUnitOfWork uow, CatalogCache cache) : IProdu
 
     public async Task<ProductDto> GetByIdAsync(int id, bool includeInactive, CancellationToken ct = default)
     {
-        // Cached regardless of visibility; the active check is applied per caller below.
+        // Admin reads (includeInactive) bypass the cache: they feed the edit form, whose ETag must be the
+        // authoritative rowversion for If-Match. Customer reads are cached regardless of visibility and
+        // the active check is applied below.
+        if (includeInactive)
+            return (await uow.Products.GetWithCategoryAsync(id, ct) ?? throw NotFoundException.For("Product", id)).ToDto();
+
         var product = await cache.GetProductAsync(id, async token =>
             (await uow.Products.GetWithCategoryAsync(id, token) ?? throw NotFoundException.For("Product", id)).ToDto(), ct);
 
-        if (!product.IsActive && !includeInactive)
+        if (!product.IsActive)
             throw NotFoundException.For("Product", id);
         return product;
     }
