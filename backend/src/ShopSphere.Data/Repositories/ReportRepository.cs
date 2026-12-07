@@ -12,20 +12,20 @@ namespace ShopSphere.Data.Repositories;
 /// </summary>
 public class ReportRepository(ShopSphereDbContext context) : IReportRepository
 {
-    public async Task<IReadOnlyList<DailySalesRow>> GetDailySalesAsync(DateTime from, DateTime to, CancellationToken ct = default)
+    public async Task<IReadOnlyList<DailySalesRow>> GetDailySalesAsync(DateTime fromDate, DateTime toDate, CancellationToken ct = default)
     {
         // Interpolated values become SqlParameters, so this is injection-safe.
         return await context.Database
-            .SqlQuery<DailySalesRow>($"EXEC dbo.usp_GetDailySales @FromDate = {from}, @ToDate = {to}")
+            .SqlQuery<DailySalesRow>($"EXEC dbo.usp_GetDailySales @FromDate = {fromDate}, @ToDate = {toDate}")
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<TopProductRow>> GetTopProductsAsync(DateTime from, DateTime to, int top, CancellationToken ct = default)
+    public async Task<IReadOnlyList<TopProductRow>> GetTopProductsAsync(DateTime fromDate, DateTime toDate, int top, CancellationToken ct = default)
     {
         var parameters = new[]
         {
-            new SqlParameter("@FromDate", System.Data.SqlDbType.DateTime2) { Value = from },
-            new SqlParameter("@ToDate", System.Data.SqlDbType.DateTime2) { Value = to },
+            new SqlParameter("@FromDate", System.Data.SqlDbType.DateTime2) { Value = fromDate },
+            new SqlParameter("@ToDate", System.Data.SqlDbType.DateTime2) { Value = toDate },
             new SqlParameter("@Top", System.Data.SqlDbType.Int) { Value = top }
         };
 

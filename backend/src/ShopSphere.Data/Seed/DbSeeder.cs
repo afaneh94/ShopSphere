@@ -64,7 +64,7 @@ public class DbSeeder(ShopSphereDbContext db, IPasswordHasher passwordHasher, IL
         new() { Email = "shopper.two@example.com", FullName = "Sample Shopper", Role = UserRole.Customer, PasswordHash = passwordHasher.Hash("Customer123!") }
     ];
 
-    private static IEnumerable<Order> CreateHistoricalOrders(IReadOnlyList<User> customers, IReadOnlyList<Product> products)
+    private static IEnumerable<Order> CreateHistoricalOrders(List<User> customers, List<Product> products)
     {
         // Deterministic pseudo-random data so the dashboard looks the same on every fresh database.
         var random = new Random(42);

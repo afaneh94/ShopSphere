@@ -59,5 +59,5 @@ public interface IOrderService
 
 public interface IReportService
 {
-    Task<SalesReportDto> GetSalesReportAsync(DateOnly? from, DateOnly? to, int top, CancellationToken ct = default);
+    Task<SalesReportDto> GetSalesReportAsync(DateOnly? fromDate, DateOnly? toDate, int top, CancellationToken ct = default);
 }

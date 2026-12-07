@@ -19,7 +19,7 @@ public class Product : BaseEntity
 
     public void DecreaseStock(int quantity)
     {
-        if (quantity <= 0) throw new ArgumentOutOfRangeException(nameof(quantity));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
         if (quantity > Stock)
             throw new InvalidOperationException($"Insufficient stock for '{Name}'. Available: {Stock}, requested: {quantity}.");
         Stock -= quantity;
@@ -28,7 +28,7 @@ public class Product : BaseEntity
 
     public void IncreaseStock(int quantity)
     {
-        if (quantity <= 0) throw new ArgumentOutOfRangeException(nameof(quantity));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
         Stock += quantity;
         UpdatedAt = DateTime.UtcNow;
     }

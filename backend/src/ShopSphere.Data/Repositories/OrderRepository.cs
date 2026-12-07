@@ -12,26 +12,26 @@ public class OrderRepository(ShopSphereDbContext context) : Repository<Order>(co
         Set.Include(o => o.Items).Include(o => o.User)
            .FirstOrDefaultAsync(o => o.Id == id, ct);
 
-    public async Task<PagedResult<Order>> GetPagedAsync(OrderQueryParameters q, int? userId, CancellationToken ct = default)
+    public async Task<PagedResult<Order>> GetPagedAsync(OrderQueryParameters query, int? userId, CancellationToken ct = default)
     {
-        var query = Set.AsNoTracking().AsQueryable();
+        var source = Set.AsNoTracking().AsQueryable();
 
-        if (userId is { } uid) query = query.Where(o => o.UserId == uid);
-        if (q.Status is { } status) query = query.Where(o => o.Status == status);
-        if (!string.IsNullOrWhiteSpace(q.Search))
+        if (userId is { } uid) source = source.Where(o => o.UserId == uid);
+        if (query.Status is { } status) source = source.Where(o => o.Status == status);
+        if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var term = q.Search.Trim();
-            query = query.Where(o => o.OrderNumber.Contains(term) || o.User!.Email.Contains(term));
+            var term = query.Search.Trim();
+            source = source.Where(o => o.OrderNumber.Contains(term) || o.User!.Email.Contains(term));
         }
 
-        var total = await query.CountAsync(ct);
-        var items = await query
+        var total = await source.CountAsync(ct);
+        var items = await source
             .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
-            .Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
+            .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)
             .Include(o => o.Items).Include(o => o.User)
             .AsSplitQuery()
             .ToListAsync(ct);
 
-        return new PagedResult<Order>(items, total, q.Page, q.PageSize);
+        return new PagedResult<Order>(items, total, query.Page, query.PageSize);
     }
 }

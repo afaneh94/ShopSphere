@@ -11,35 +11,35 @@ public class ProductRepository(ShopSphereDbContext context) : Repository<Product
     public Task<Product?> GetWithCategoryAsync(int id, CancellationToken ct = default) =>
         Set.Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id, ct);
 
-    public async Task<PagedResult<Product>> SearchAsync(ProductQueryParameters q, CancellationToken ct = default)
+    public async Task<PagedResult<Product>> SearchAsync(ProductQueryParameters query, CancellationToken ct = default)
     {
-        var query = Set.AsNoTracking().Include(p => p.Category).AsQueryable();
+        var source = Set.AsNoTracking().Include(p => p.Category).AsQueryable();
 
-        if (!q.IncludeInactive) query = query.Where(p => p.IsActive);
-        if (q.CategoryId is { } categoryId) query = query.Where(p => p.CategoryId == categoryId);
-        if (q.MinPrice is { } min) query = query.Where(p => p.Price >= min);
-        if (q.MaxPrice is { } max) query = query.Where(p => p.Price <= max);
+        if (!query.IncludeInactive) source = source.Where(p => p.IsActive);
+        if (query.CategoryId is { } categoryId) source = source.Where(p => p.CategoryId == categoryId);
+        if (query.MinPrice is { } min) source = source.Where(p => p.Price >= min);
+        if (query.MaxPrice is { } max) source = source.Where(p => p.Price <= max);
 
-        if (!string.IsNullOrWhiteSpace(q.Search))
+        if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var term = q.Search.Trim();
-            query = query.Where(p => p.Name.Contains(term) || p.Description.Contains(term));
+            var term = query.Search.Trim();
+            source = source.Where(p => p.Name.Contains(term) || p.Description.Contains(term));
         }
 
-        query = (q.SortBy, q.Descending) switch
+        source = (query.SortBy, query.Descending) switch
         {
-            (ProductSortBy.Name, false) => query.OrderBy(p => p.Name),
-            (ProductSortBy.Name, true) => query.OrderByDescending(p => p.Name),
-            (ProductSortBy.Price, false) => query.OrderBy(p => p.Price).ThenBy(p => p.Id),
-            (ProductSortBy.Price, true) => query.OrderByDescending(p => p.Price).ThenBy(p => p.Id),
+            (ProductSortBy.Name, false) => source.OrderBy(p => p.Name),
+            (ProductSortBy.Name, true) => source.OrderByDescending(p => p.Name),
+            (ProductSortBy.Price, false) => source.OrderBy(p => p.Price).ThenBy(p => p.Id),
+            (ProductSortBy.Price, true) => source.OrderByDescending(p => p.Price).ThenBy(p => p.Id),
             // "Newest" defaults to newest-first; Descending=true flips it to oldest-first.
-            (_, false) => query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id),
-            (_, true) => query.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
+            (_, false) => source.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id),
+            (_, true) => source.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
         };
 
-        var total = await query.CountAsync(ct);
-        var items = await query.Skip((q.Page - 1) * q.PageSize).Take(q.PageSize).ToListAsync(ct);
-        return new PagedResult<Product>(items, total, q.Page, q.PageSize);
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(ct);
+        return new PagedResult<Product>(items, total, query.Page, query.PageSize);
     }
 
     public async Task<IReadOnlyList<Product>> GetByIdsAsync(IEnumerable<int> ids, CancellationToken ct = default)

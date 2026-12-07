@@ -39,7 +39,7 @@ public interface IOrderRepository : IRepository<Order>
 
 public interface IReportRepository
 {
-    Task<IReadOnlyList<DailySalesRow>> GetDailySalesAsync(DateTime from, DateTime to, CancellationToken ct = default);
-    Task<IReadOnlyList<TopProductRow>> GetTopProductsAsync(DateTime from, DateTime to, int top, CancellationToken ct = default);
+    Task<IReadOnlyList<DailySalesRow>> GetDailySalesAsync(DateTime fromDate, DateTime toDate, CancellationToken ct = default);
+    Task<IReadOnlyList<TopProductRow>> GetTopProductsAsync(DateTime fromDate, DateTime toDate, int top, CancellationToken ct = default);
     Task<IReadOnlyList<OrderSummaryView>> GetRecentOrdersAsync(int count, CancellationToken ct = default);
 }

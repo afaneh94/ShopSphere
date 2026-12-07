@@ -25,7 +25,7 @@ dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 dotnet_naming_style.underscore_camel.required_prefix = _
 dotnet_naming_style.underscore_camel.capitalization = camel_case
 
-[src/ShopSphere.Data/Migrations/**.cs]
+[**/Migrations/*.cs]
 generated_code = true
 
 [*.{csproj,props,targets,xml,json}]
@@ -36,3 +36,23 @@ indent_size = 4
 
 [*.md]
 trim_trailing_whitespace = false
+
+# ---------- .NET analyzers (AnalysisLevel = latest-recommended, warnings are errors) ----------
+[*.cs]
+# Message templates are already structured; LoggerMessage source generators are not worth the
+# ceremony for the handful of log calls outside hot paths.
+dotnet_diagnostic.CA1848.severity = none
+# Wording-level rule that flags parameters such as "from"/"to" or "next" in a VB-centric way.
+dotnet_diagnostic.CA1716.severity = suggestion
+# ConfigureAwait(false) is unnecessary in ASP.NET Core (no SynchronizationContext).
+dotnet_diagnostic.CA2007.severity = none
+
+[backend/tests/**.cs]
+# Test method names use Method_Scenario_Expectation underscores on purpose.
+dotnet_diagnostic.CA1707.severity = none
+# Tests are not a public API surface.
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1062.severity = none
+dotnet_diagnostic.CA2234.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1859.severity = none

@@ -6,7 +6,7 @@ namespace ShopSphere.Data.Repositories;
 
 public class Repository<T>(ShopSphereDbContext context) : IRepository<T> where T : class
 {
-    protected readonly ShopSphereDbContext Context = context;
+    protected ShopSphereDbContext Context { get; } = context;
     protected DbSet<T> Set => Context.Set<T>();
 
     public virtual Task<T?> GetByIdAsync(int id, CancellationToken ct = default) =>

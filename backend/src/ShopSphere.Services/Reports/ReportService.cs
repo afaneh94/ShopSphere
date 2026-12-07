@@ -9,22 +9,22 @@ public sealed class ReportService(IUnitOfWork uow, TimeProvider clock) : IReport
 {
     private const int MaxRangeDays = 366;
 
-    public async Task<SalesReportDto> GetSalesReportAsync(DateOnly? from, DateOnly? to, int top, CancellationToken ct = default)
+    public async Task<SalesReportDto> GetSalesReportAsync(DateOnly? fromDate, DateOnly? toDate, int top, CancellationToken ct = default)
     {
-        var end = to ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var start = from ?? end.AddDays(-29);
+        var end = toDate ?? DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var start = fromDate ?? end.AddDays(-29);
 
         if (start > end) throw new BusinessRuleException("'from' must be on or before 'to'.");
         if (end.DayNumber - start.DayNumber >= MaxRangeDays)
             throw new BusinessRuleException($"The date range cannot exceed {MaxRangeDays} days.");
         top = Math.Clamp(top, 1, 50);
 
-        var fromDate = start.ToDateTime(TimeOnly.MinValue);
-        var toDate = end.ToDateTime(TimeOnly.MinValue);
+        var rangeStart = start.ToDateTime(TimeOnly.MinValue);
+        var rangeEnd = end.ToDateTime(TimeOnly.MinValue);
 
         // Sequential on purpose: a DbContext does not support concurrent operations.
-        var daily = await uow.Reports.GetDailySalesAsync(fromDate, toDate, ct);
-        var topProducts = await uow.Reports.GetTopProductsAsync(fromDate, toDate, top, ct);
+        var daily = await uow.Reports.GetDailySalesAsync(rangeStart, rangeEnd, ct);
+        var topProducts = await uow.Reports.GetTopProductsAsync(rangeStart, rangeEnd, top, ct);
         var recent = await uow.Reports.GetRecentOrdersAsync(5, ct);
 
         var totalRevenue = daily.Sum(d => d.Revenue);

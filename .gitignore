@@ -32,3 +32,11 @@ Thumbs.db
 .env
 *.pfx
 secrets.json
+
+# ---------- Test output ----------
+TestResults/
+coverage/
+**/test-results/
+**/playwright-report/
+**/blob-report/
+**/playwright/.cache/
