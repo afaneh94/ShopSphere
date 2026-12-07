@@ -63,6 +63,12 @@ public interface IOrderService
     Task<PagedResult<OrderDto>> GetOrdersAsync(OrderQueryParameters query, int? userId, CancellationToken ct = default);
     Task<OrderDto> GetByIdAsync(int orderId, int requesterId, bool isAdmin, CancellationToken ct = default);
     Task<OrderDto> UpdateStatusAsync(int orderId, UpdateOrderStatusRequest request, CancellationToken ct = default);
+
+    /// <summary>Ids of Pending orders older than <paramref name="cutoff"/> (candidates for automatic expiry).</summary>
+    Task<IReadOnlyList<int>> GetExpiredUnpaidOrderIdsAsync(DateTime cutoff, int take, CancellationToken ct = default);
+
+    /// <summary>Cancels the order through the normal status path (stock restored, event recorded) if it is still Pending and older than <paramref name="cutoff"/>.</summary>
+    Task<bool> ExpireIfUnpaidAsync(int orderId, DateTime cutoff, CancellationToken ct = default);
 }
 
 public interface IReportService

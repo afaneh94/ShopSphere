@@ -220,4 +220,31 @@ public class OrderServiceTests
         Assert.Equal(order.Id, message.Deserialize<Core.Events.OrderPlaced>().OrderId);
         Assert.Null(message.ProcessedAt);
     }
+
+    [Fact]
+    public async Task ExpireIfUnpaid_CancelsOldPendingOrder_RestoresStock_AndRecordsEvent()
+    {
+        await AddToCart(_seed.PhoneId, 2);
+        var order = (await CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address)).Order;
+
+        var expired = await CreateOrderService().ExpireIfUnpaidAsync(order.Id, cutoff: DateTime.UtcNow.AddMinutes(1));
+
+        Assert.True(expired);
+        await using var verify = _db.CreateContext();
+        Assert.Equal(OrderStatus.Cancelled, (await verify.Orders.FindAsync(order.Id))!.Status);
+        Assert.Equal(5, (await verify.Products.FindAsync(_seed.PhoneId))!.Stock);
+        Assert.Contains(verify.OutboxMessages, m => m.Type == Core.Events.OrderEventTypes.OrderStatusChanged);
+    }
+
+    [Fact]
+    public async Task ExpireIfUnpaid_LeavesRecentOrPaidOrdersAlone()
+    {
+        await AddToCart(_seed.PhoneId, 1);
+        var order = (await CreateOrderService().CheckoutAsync(_seed.CustomerId, NewKey(), Address)).Order;
+
+        Assert.False(await CreateOrderService().ExpireIfUnpaidAsync(order.Id, cutoff: DateTime.UtcNow.AddHours(-1)));
+
+        await CreateOrderService().UpdateStatusAsync(order.Id, new UpdateOrderStatusRequest(OrderStatus.Paid));
+        Assert.False(await CreateOrderService().ExpireIfUnpaidAsync(order.Id, cutoff: DateTime.UtcNow.AddMinutes(1)));
+    }
 }

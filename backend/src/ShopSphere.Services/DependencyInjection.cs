@@ -30,7 +30,20 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
 
         services.AddOutbox(configuration);
+        services.AddOrderExpiry(configuration);
         return services;
+    }
+
+    private static void AddOrderExpiry(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<OrderExpiryOptions>()
+            .Bind(configuration.GetSection(OrderExpiryOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        // Singleton + hosted service forwarding, so tests (and ops tooling) can trigger a sweep directly.
+        services.AddSingleton<UnpaidOrderExpiryJob>();
+        services.AddHostedService(sp => sp.GetRequiredService<UnpaidOrderExpiryJob>());
     }
 
     private static void AddOutbox(this IServiceCollection services, IConfiguration configuration)

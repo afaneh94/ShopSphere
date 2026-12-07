@@ -77,6 +77,9 @@ public interface IOrderRepository : IRepository<Order>
 {
     Task<Order?> GetWithDetailsAsync(int id, CancellationToken ct = default);
     Task<PagedResult<Order>> GetPagedAsync(OrderQueryParameters query, int? userId, CancellationToken ct = default);
+
+    /// <summary>Oldest-first ids of orders still Pending that were created before <paramref name="cutoff"/>.</summary>
+    Task<IReadOnlyList<int>> GetPendingOrderIdsCreatedBeforeAsync(DateTime cutoff, int take, CancellationToken ct = default);
 }
 
 public interface IReportRepository

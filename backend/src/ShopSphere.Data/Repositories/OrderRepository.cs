@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ShopSphere.Core.Common;
 using ShopSphere.Core.DTOs;
 using ShopSphere.Core.Entities;
+using ShopSphere.Core.Enums;
 using ShopSphere.Core.Interfaces.Repositories;
 
 namespace ShopSphere.Data.Repositories;
@@ -34,4 +35,12 @@ public class OrderRepository(ShopSphereDbContext context) : Repository<Order>(co
 
         return new PagedResult<Order>(items, total, query.Page, query.PageSize);
     }
+
+    public async Task<IReadOnlyList<int>> GetPendingOrderIdsCreatedBeforeAsync(DateTime cutoff, int take, CancellationToken ct = default) =>
+        await Set.AsNoTracking()
+            .Where(o => o.Status == OrderStatus.Pending && o.CreatedAt < cutoff)
+            .OrderBy(o => o.CreatedAt)
+            .Select(o => o.Id)
+            .Take(take)
+            .ToListAsync(ct);
 }

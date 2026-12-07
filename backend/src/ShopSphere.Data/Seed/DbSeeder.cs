@@ -77,12 +77,16 @@ public class DbSeeder(ShopSphereDbContext db, IPasswordHasher passwordHasher, IL
         for (var i = 0; i < 18; i++)
         {
             var customer = customers[i % customers.Count];
-            var createdAt = DateTime.UtcNow.Date.AddDays(-random.Next(1, 28)).AddHours(random.Next(8, 22));
+            var status = statuses[random.Next(statuses.Length)];
+            // Pending orders are recent: older ones would be cancelled at once by the unpaid-order expiry job.
+            var createdAt = status == OrderStatus.Pending
+                ? DateTime.UtcNow.AddHours(-random.Next(1, 6))
+                : DateTime.UtcNow.Date.AddDays(-random.Next(1, 28)).AddHours(random.Next(8, 22));
             var order = new Order
             {
                 OrderNumber = $"SS-{createdAt:yyyyMMdd}-{1000 + i}",
                 UserId = customer.Id,
-                Status = statuses[random.Next(statuses.Length)],
+                Status = status,
                 CreatedAt = createdAt,
                 ShippingFullName = customer.FullName,
                 ShippingAddressLine = $"{random.Next(1, 200)} Example Street",

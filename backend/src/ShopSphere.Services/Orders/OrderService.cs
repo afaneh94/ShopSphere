@@ -198,6 +198,22 @@ public sealed class OrderService(
         return order.ToDto();
     }
 
+    public Task<IReadOnlyList<int>> GetExpiredUnpaidOrderIdsAsync(DateTime cutoff, int take, CancellationToken ct = default) =>
+        uow.Orders.GetPendingOrderIdsCreatedBeforeAsync(cutoff, take, ct);
+
+    public async Task<bool> ExpireIfUnpaidAsync(int orderId, DateTime cutoff, CancellationToken ct = default)
+    {
+        var order = await uow.Orders.GetWithDetailsAsync(orderId, ct);
+
+        // Re-check: an admin may have marked it Paid since the candidate list was read.
+        if (order is null || order.Status != OrderStatus.Pending || order.CreatedAt >= cutoff) return false;
+
+        await ChangeStatusAsync(order, OrderStatus.Cancelled,
+            reason: $"Order {order.OrderNumber} was cancelled because payment was not received in time.", ct);
+        telemetry.OrderExpired();
+        return true;
+    }
+
     /// <summary>
     /// The single path for every status change (admin action or automatic expiry): validates the transition,
     /// restores stock on cancellation and records an <see cref="OrderStatusChanged"/> outbox message, all in
