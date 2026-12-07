@@ -5,7 +5,7 @@ const angular = require("angular-eslint");
 
 module.exports = tseslint.config(
   {
-    ignores: ["dist/**", ".angular/**", "coverage/**", "playwright-report/**", "test-results/**"],
+    ignores: ["dist/**", ".angular/**", "coverage/**", "playwright-report/**", "test-results/**", "karma.conf.js"],
   },
   {
     files: ["**/*.ts"],
