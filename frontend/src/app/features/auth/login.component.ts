@@ -92,7 +92,7 @@ export class LoginComponent {
       .subscribe(res => {
         this.notify.success(`Welcome back, ${res.user.fullName}!`);
         const fallback = res.user.role === 'Admin' ? '/admin' : '/products';
-        this.router.navigateByUrl(this.returnUrl() || fallback);
+        void this.router.navigateByUrl(this.returnUrl() || fallback);
       });
   }
 }

@@ -15,7 +15,7 @@ export function injectAddToCart(): (product: Product, quantity?: number) => void
   return (product: Product, quantity = 1) => {
     if (!auth.isLoggedIn()) {
       notify.error('Please sign in to add items to your cart.');
-      router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
+      void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
       return;
     }
     cart.add(product.id, quantity).subscribe(() => notify.success(`Added ${product.name} to your cart.`));

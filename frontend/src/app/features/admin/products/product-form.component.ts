@@ -166,7 +166,7 @@ export class ProductFormComponent implements OnInit {
     request.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: p => {
         this.notify.success(`${p.name} saved.`);
-        this.router.navigate(['/admin/products']);
+        void this.router.navigate(['/admin/products']);
       },
       error: (err: HttpErrorResponse) => {
         // 412: someone else edited the product since we loaded it (If-Match/ETag mismatch). Reload fresh data.

@@ -80,7 +80,7 @@ export class ProductListComponent implements OnInit {
 
   private load(): void {
     const f = this.filters.getRawValue();
-    const sort = this.sortOptions[f.sort ?? 0];
+    const sort = this.sortOptions[f.sort ?? 0] ?? this.sortOptions[0]!;
     const query: ProductQuery = {
       search: f.search?.trim() || null,
       categoryId: f.categoryId,

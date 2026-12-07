@@ -92,7 +92,7 @@ export class RegisterComponent {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe(() => {
         this.notify.success('Account created. Happy shopping!');
-        this.router.navigate(['/products']);
+        void this.router.navigate(['/products']);
       });
   }
 }
